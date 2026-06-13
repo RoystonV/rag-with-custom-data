@@ -1,0 +1,802 @@
+{
+  "metadata": {
+    "ecu_id": "WIFI_BT_ECU",
+    "version": "1.0",
+    "category": "Infotainment & Connectivity",
+    "standards_referenced": [
+      "AUTOSAR_AP_R25-11",
+      "ISO21434:2021",
+      "ISO26262:2018",
+      "UNECE_R155",
+      "IEEE_802.11ac_ax_WiFi",
+      "Bluetooth_Core_Spec_5.2",
+      "WPA3_Specification",
+      "RFC5869_HKDF"
+    ],
+    "purpose": "RAG knowledge base for TARA pipeline — Wi-Fi/Bluetooth Module ECU domain knowledge",
+    "last_updated": "2026",
+    "notes": "Expanded with dual-band Wi-Fi specs, Bluetooth BR/EDR and BLE stacks, hardware RF co-existence arbitration, and short-range wireless threat models."
+  },
+
+  "ecu_overview": {
+    "full_name": "Wi-Fi/Bluetooth Module ECU",
+    "type": "short_range_wireless",
+    "platform": "Embedded_RTOS_or_Linux_Driver",
+    "automation_level": {
+      "sae_j3016": "L0",
+      "description": "Short-range wireless module manages connectivity with user passenger devices. It does not control vehicle automation, but provides the data link for wireless smartphone projection (CarPlay/Android Auto) to the IHU."
+    },
+    "asil": "QM",
+    "functional_safety_standard": "None",
+    "cybersecurity_standard": "ISO21434",
+    "primary_function": "Manages local cabin wireless networks (Wi-Fi hotspot) and Bluetooth connectivity (Classic and BLE). It facilitates audio streaming, hands-free telephony, remote keyless entry functions via BLE beaconing, and high-bandwidth smartphone projection data transfers to the head unit.",
+    "core_pipeline": "Passenger Mobile Device → BT/Wi-Fi Antennas → RF Transceiver (Baseband) → Protocol Stack Drivers (BlueZ/WPA) → PCIe/SDIO Bus → IHU Application Processor",
+    "operating_environment": "Exposed to arbitrary passenger devices, high RF interference environment, high bandwidth local streaming.",
+    "key_characteristics": [
+      "Combo Wi-Fi (802.11ac/ax) and Bluetooth 5.2 system-on-chip",
+      "Dedicated hardware co-existence filter to prevent Wi-Fi/BT signal collision",
+      "Enforces WPA3 encryption for in-cabin hotspot links",
+      "Communicates with IHU host via high-speed SDIO 3.0 or PCIe interface",
+      "Supports BLE advertising for vehicle approach wake-up and phone-as-a-key functionality"
+    ],
+    "short_range_specifics": {
+      "wifi_bands": [
+        "2.4 GHz",
+        "5.0 GHz (dual-band concurrent)"
+      ],
+      "wifi_protocols": [
+        "802.11a/b/g/n/ac/ax (Wi-Fi 6)"
+      ],
+      "bluetooth_protocols": [
+        "Bluetooth BR/EDR (Classic)",
+        "Bluetooth Low Energy (BLE 5.2)"
+      ],
+      "coexistence": "3-wire / 4-wire hardware signal interface to coordinate transmit/receive schedules"
+    }
+  },
+
+  "hardware": {
+    "wifi_transceiver_core": {
+      "chipset": "Dual-band concurrent Wi-Fi 6 MAC/PHY baseband engine",
+      "antenna": {
+        "type": "On-board dual-band MIMO patch antennas",
+        "gain": "3 dBi at 2.4 GHz, 4 dBi at 5 GHz"
+      }
+    },
+    "bluetooth_transceiver_core": {
+      "chipset": "Bluetooth 5.2 baseband controller supporting LE Audio and High-Duty Cycle Advertising",
+      "antenna": {
+        "type": "Shared internal PCB patch antenna with Wi-Fi"
+      }
+    },
+    "coexistence_filter_hardware": {
+      "type": "Time Division Multiplexing (TDM) hardware scheduler",
+      "mechanism": "Hardware pins exchange priority signals between Wi-Fi and BT circuits to prevent RF collisions on 2.4 GHz"
+    },
+    "pcie_sdio_host_bus": {
+      "bus_type": "SDIO 3.0 (up to 208 MHz clock, SDR104 mode, 832 Mbps throughput)",
+      "dma": "Direct Memory Access controller bypassing CPU for data transfer to IHU memory"
+    },
+    "communication_interfaces": [
+      "SDIO 3.0 (high-speed interface connecting to IHU host CPU)",
+      "PCIe (alternative high-bandwidth host interface)",
+      "UART (secondary interface for low-speed Bluetooth control commands)"
+    ],
+    "memory": {
+      "flash": "Serial Peripheral Interface (SPI) Flash for firmware storage and calibration data",
+      "ram": "SRAM integrated in Combo SoC for packet buffers and protocol state memory",
+      "secure_storage": "HSM on IHU host (keys are transferred to module RAM during active session instantiation)"
+    }
+  },
+
+  "software": {
+    "platform": "Embedded_Linux_WiFi_BT_Driver_Stack",
+    "os": "Real-time kernel drivers running under the main IHU host OS",
+    "ara_functional_clusters": [
+      {
+        "service": "Bluetooth_Daemon",
+        "full_name": "Linux BlueZ / Fluoride Stack",
+        "role": "Manages Bluetooth profiles (A2DP, HFP, BLE) and device pairing database",
+        "features": [
+          "L2CAP and RFCOMM multiplexing",
+          "SMP (Security Manager Protocol) pairing orchestration",
+          "GATT server profile hosting"
+        ],
+        "v2x_use": [
+          "Establish hands-free audio connection with passenger mobile phones",
+          "Handle BLE beacon authentication for phone-as-a-key access"
+        ]
+      },
+      {
+        "service": "Wi-Fi_Supplicant",
+        "full_name": "WPA Supplicant and Hostapd Daemon",
+        "role": "Authenticates and encrypts local wireless connections",
+        "features": [
+          "WPA3-SAE (Simultaneous Authentication of Equals) handshake",
+          "SoftAP hotspot configuration management",
+          "802.11w Protected Management Frames (PMF) enforcement"
+        ],
+        "v2x_use": [
+          "Expose encrypted Wi-Fi hotspot access point using WPA3",
+          "Handle Wi-Fi Direct connection negotiation for wireless CarPlay"
+        ]
+      }
+    ],
+    "processing_pipeline": [
+      {
+        "stage": "RF_Signal_Demodulation",
+        "function": "Antennas receive 2.4 GHz/5 GHz signals and down-convert to digital baseband packets",
+        "output": "raw_mac_frames"
+      },
+      {
+        "stage": "Encryption_Decryption",
+        "function": "Module hardware engine decrypts packets using active session keys (WPA3 or AES-CCM)",
+        "output": "decrypted_protocol_packets"
+      },
+      {
+        "stage": "Host_Bus_Transfer",
+        "function": "Transfers packets to IHU system memory using SDIO/PCIe DMA channels",
+        "output": "host_driver_sk_buffs"
+      },
+      {
+        "stage": "IHU_Stack_Processing",
+        "function": "BlueZ or TCP/IP stack processes packets and delivers payload to target applications",
+        "output": "application_payload_data"
+      }
+    ],
+    "ota_update": {
+      "supported": true,
+      "mechanism": "Firmware binary patch loaded dynamically by the host driver during boot initialization",
+      "verification": "Host OS verifies the driver patch signature before sending it to the module over SDIO",
+      "rollback": true
+    }
+  },
+
+  "assets": [
+    {
+      "id": "wifi_passwords",
+      "type": "configuration_data",
+      "description": "Pre-shared keys (WPA3/WPA2) and passwords for the in-cabin hotspot and Wi-Fi Direct projection links",
+      "confidentiality": "high",
+      "integrity": "high",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality prevents unauthorized client connection and access to the in-vehicle network",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "bluetooth_pairing_keys",
+      "type": "cryptographic_keys",
+      "description": "Bluetooth Link Keys and Identity Resolving Keys (IRK) stored locally to authenticate paired phones",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality prevents device impersonation and unauthorized pairing hijacks",
+      "enisa_category": "Data Asset — Keys"
+    },
+    {
+      "id": "connected_devices_list",
+      "type": "communication_data",
+      "description": "State table storing active device MAC addresses, IP addresses, and pairing profiles",
+      "confidentiality": "medium",
+      "integrity": "high",
+      "availability": "medium",
+      "cybersecurity_property": "Integrity prevents attackers from spoofing their MAC addresses to bypass MAC filtering rules",
+      "enisa_category": "Data Asset — Connection data"
+    },
+    {
+      "id": "active_connection_state",
+      "type": "communication_data",
+      "description": "Transient RAM state representing active TCP/IP and Bluetooth RFCOMM sockets",
+      "confidentiality": "low",
+      "integrity": "high",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents hijacking of active audio or data streams during a session",
+      "enisa_category": "Data Asset — Session state"
+    },
+    {
+      "id": "short_range_firmware",
+      "type": "firmware",
+      "description": "Combo SoC binary firmware image and baseband radio calibration parameters",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Integrity prevents loading of malicious patches executing rogue baseband code",
+      "enisa_category": "Software Asset — Module firmware"
+    },
+    {
+      "id": "ble_identity_keys",
+      "type": "cryptographic_keys",
+      "description": "Identity Resolving Keys (IRK) resolving randomized MAC addresses of occupant phones",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Confidentiality prevents mapping of occupant location history",
+      "enisa_category": "Data Asset — Keys"
+    },
+    {
+      "id": "coexistence_timing_config",
+      "type": "configuration_data",
+      "description": "TDM slots durations registers definitions, balancing Wi-Fi and Bluetooth bandwidth demands",
+      "confidentiality": "low",
+      "integrity": "high",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents audio buffer exhaustion by timing delays modification",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "wifi_mac_blacklist",
+      "type": "configuration_data",
+      "description": "List of unauthorized MAC addresses blocked from connecting to the hotspot",
+      "confidentiality": "low",
+      "integrity": "high",
+      "availability": "medium",
+      "cybersecurity_property": "Integrity ensures known rogue devices remain blocked",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "dhcp_address_lease_table",
+      "type": "communication_data",
+      "description": "IP allocations table mapping dynamic IPs to cabin passengers phones",
+      "confidentiality": "medium",
+      "integrity": "high",
+      "availability": "medium",
+      "cybersecurity_property": "Integrity prevents address starvation attacks",
+      "enisa_category": "Data Asset — Connection data"
+    },
+    {
+      "id": "audio_stream_buffers",
+      "type": "processed_data",
+      "description": "Decrypted audio data blocks cached in RAM before transmission to audio DSP",
+      "confidentiality": "medium",
+      "integrity": "medium",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents the injection of high-frequency audio spikes",
+      "enisa_category": "Data Asset — Media cache"
+    }
+  ],
+
+  "data_flows": [
+    {
+      "id": "DF1",
+      "source": "passenger_phone",
+      "destination": "Combo_Baseband_Core",
+      "interface": "Wi-Fi_RF",
+      "protocol": "IEEE_802.11ac_WPA3",
+      "data": "encrypted_media_packets",
+      "threats": [
+        "packet_sniffing",
+        "MITM",
+        "DoS"
+      ],
+      "r155_reference": "T4.2, T8.1"
+    },
+    {
+      "id": "DF2",
+      "source": "passenger_phone",
+      "destination": "Combo_Baseband_Core",
+      "interface": "Bluetooth_RF",
+      "protocol": "Bluetooth_L2CAP",
+      "data": "bluetooth_pairing_payload",
+      "threats": [
+        "key_eavesdropping",
+        "pairing_hijack"
+      ],
+      "r155_reference": "T4.2"
+    },
+    {
+      "id": "DF3",
+      "source": "Combo_Baseband_Core",
+      "destination": "IHU_Host_OS",
+      "interface": "internal_SDIO",
+      "protocol": "SDIO_bus_transfers",
+      "data": "host_driver_sk_buffs",
+      "threats": [
+        "DMA_injection",
+        "bus_eavesdropping"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF4",
+      "source": "IHU_Host_OS",
+      "destination": "Bluetooth_Daemon",
+      "interface": "internal_bus",
+      "protocol": "IPC",
+      "data": "bluetooth_pairing_keys",
+      "threats": [
+        "leakage"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF5",
+      "source": "IHU_Host_OS",
+      "destination": "Wi-Fi_Supplicant",
+      "interface": "internal_bus",
+      "protocol": "IPC",
+      "data": "wifi_passwords",
+      "threats": [
+        "leakage"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF6",
+      "source": "Wi-Fi_Supplicant",
+      "destination": "dhcp_address_lease_table",
+      "interface": "internal_memory",
+      "protocol": "kernel_calls",
+      "data": "ip_allocation_request",
+      "threats": [
+        "tampering",
+        "address_starvation"
+      ],
+      "r155_reference": "T5.3"
+    },
+    {
+      "id": "DF7",
+      "source": "Bluetooth_Daemon",
+      "destination": "audio_stream_buffers",
+      "interface": "internal_memory",
+      "protocol": "DMA_write",
+      "data": "raw_audio_packets",
+      "threats": [
+        "tampering"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF8",
+      "source": "IHU_Host_OS",
+      "destination": "Combo_Baseband_Core",
+      "interface": "internal_SDIO",
+      "protocol": "SDIO_bus_transfers",
+      "data": "short_range_firmware",
+      "threats": [
+        "tampering",
+        "malicious_firmware_upload"
+      ],
+      "r155_reference": "T12.1"
+    },
+    {
+      "id": "DF9",
+      "source": "coexistence_filter_hardware",
+      "destination": "Combo_Baseband_Core",
+      "interface": "GPIO",
+      "protocol": "hardware_signals",
+      "data": "antenna_priority_assert",
+      "threats": [
+        "jamming"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF10",
+      "source": "passenger_phone",
+      "destination": "Bluetooth_Daemon",
+      "interface": "Bluetooth_RF",
+      "protocol": "BLE_GATT",
+      "data": "phone_key_authentication_token",
+      "threats": [
+        "relay_attack",
+        "replay"
+      ],
+      "r155_reference": "T16.2"
+    }
+  ],
+
+  "attack_surfaces": [
+    {
+      "entry": "Bluetooth_RF_Link",
+      "type": "wireless",
+      "access": "wireless_proximity",
+      "description": "Short-range Bluetooth RF interface active in the cabin and vehicle exterior (up to 10m)",
+      "attack_examples": [
+        "Attacker sends malformed Bluetooth L2CAP packets to trigger memory corruption in host stack (e.g. BlueBorne exploit)",
+        "Attacker broadcasts fake BLE advertisement frames representing a paired phone to trigger door unlock sequence",
+        "Attacker initiates a Link Key length reduction negotiate attack"
+      ],
+      "r155_reference": "T4.2, T5.3"
+    },
+    {
+      "entry": "Wi-Fi_RF_Hotspot",
+      "type": "wireless",
+      "access": "wireless_proximity",
+      "description": "Wireless Access Point (AP) exposed to occupants and adjacent vehicles",
+      "attack_examples": [
+        "Attacker hosts a rogue Access Point with the same SSID (Evil Twin) to trick passenger phones into connecting",
+        "Attacker floods Wi-Fi band with deauthentication frames (Wi-Fi Deauth attack) disconnecting all projection streams",
+        "Attacker runs dictionary attacks on weak pre-shared keys"
+      ],
+      "r155_reference": "T4.2, T8.1"
+    },
+    {
+      "entry": "SDIO_Host_Bus",
+      "type": "physical_bus",
+      "access": "physical_direct",
+      "description": "High-speed copper traces linking the Combo transceiver to the IHU host CPU",
+      "attack_examples": [
+        "Attacker uses a high-frequency bus interceptor to sniff raw TCP/IP packet transactions",
+        "Attacker injects custom voltages to simulate clock errors and trigger DMA resets"
+      ],
+      "r155_reference": "T28.2, T5.2"
+    },
+    {
+      "entry": "Antenna_IPEX_Connectors",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "Micro IPEX RF connectors on the module PCB routing signals to internal glass-mounted patch antennas",
+      "attack_examples": [
+        "Attacker physically damages the IPEX connector to reduce the Wi-Fi signal range to 10cm",
+        "Attacker redirects the IPEX output to an external high-gain amplifier to sniff remote traffic"
+      ],
+      "r155_reference": "T16.3"
+    },
+    {
+      "entry": "BLE_Advertising_Channel",
+      "type": "wireless",
+      "access": "wireless_proximity",
+      "description": "Bluetooth Low Energy channels 37, 38, 39 broadcasting beacon frames",
+      "attack_examples": [
+        "Attacker broadcasts custom BLE advertising payloads to trigger buffer allocation loops in the Bluetooth daemon",
+        "Attacker clones BLE beacon parameters to map vehicle occupancy patterns"
+      ],
+      "r155_reference": "T4.2"
+    },
+    {
+      "entry": "Driver_sysfs_Interface",
+      "type": "local_API",
+      "access": "local",
+      "description": "Kernel driver sysfs endpoints allowing user-space applications to query wireless statistics",
+      "attack_examples": [
+        "Attacker leverages local buffer overflow in sysfs read handler to execute kernel memory writes",
+        "Attacker triggers diagnostic loop to crash the active network interface"
+      ],
+      "r155_reference": "T5.3"
+    }
+  ],
+
+  "threat_catalog": [
+    {
+      "id": "WIFI_BT_T1",
+      "stride_category": "Elevation_of_Privilege",
+      "title": "Remote Code Execution via Bluetooth Stack Exploit (BlueBorne)",
+      "description": "Attacker within wireless proximity sends a malformed packet sequence to the active Bluetooth interface, exploiting a memory corruption vulnerability in the host's BlueZ stack. This allows executing shell code with root system privileges",
+      "target_asset": "bluetooth_pairing_keys",
+      "attack_surface": "Bluetooth_RF_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "High",
+        "operational": "Critical",
+        "privacy": "Critical"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T4.2, T5.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Exploit of wireless stacks",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T2",
+      "stride_category": "Information_Disclosure",
+      "title": "Bluetooth pairing Key Eavesdropping (KNOB)",
+      "description": "Attacker intercepts Bluetooth pairing negotiation packets during user phone connection and forces key entropy negotiation down to 1 byte, allowing active brute-forcing of the link key and interception of subsequent audio streams",
+      "target_asset": "bluetooth_pairing_keys",
+      "attack_surface": "Bluetooth_RF_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T4.2, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Eavesdropping on Bluetooth link",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T3",
+      "stride_category": "Denial_of_Service",
+      "title": "Wi-Fi Deauthentication Flood breaking CarPlay",
+      "description": "Attacker broadcasts continuous 802.11 deauthentication frames mimicking the vehicle's hotspot BSSID, forcing the passenger's phone to disconnect repeatedly and preventing wireless smartphone projection from displaying",
+      "target_asset": "active_connection_state",
+      "attack_surface": "Wi-Fi_RF_Hotspot",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "High",
+      "r155_reference": "T8.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Wifi network denial of service",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T4",
+      "stride_category": "Spoofing",
+      "title": "BLE Phone-as-a-Key Spoofing / Relay Attack",
+      "description": "Attacker uses a pair of RF transceivers to relay BLE keyless-entry signals between the owner's phone (located in their house) and the vehicle parked outside, spoofing proximity authentication to unlock and boot the vehicle",
+      "target_asset": "connected_devices_list",
+      "attack_surface": "Bluetooth_RF_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Severe",
+        "operational": "Severe",
+        "privacy": "Medium"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.2, T16.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Keyless signal relay attack",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T5",
+      "stride_category": "Tampering",
+      "title": "Rogue firmware Injection via Driver API",
+      "description": "Attacker utilizes an elevated local shell to bypass signature validation on dynamic driver initialization, writing custom firmware binaries to the transceiver chipset's SRAM over SDIO",
+      "target_asset": "short_range_firmware",
+      "attack_surface": "Bluetooth_RF_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "Medium",
+        "operational": "Medium",
+        "privacy": "High"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.3, T9.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Manipulation of hardware configurations",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T6",
+      "stride_category": "Denial_of_Service",
+      "title": "DHCP Address exhaustion Attack",
+      "description": "Attacker floods the Wi-Fi hotspot with DHCP discover packets using randomized MAC addresses, consuming all available IP leases and blocking legitimate passenger devices from connecting",
+      "target_asset": "dhcp_address_lease_table",
+      "attack_surface": "Wi-Fi_RF_Hotspot",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T8.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Dynamic IP allocation denial of service",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T7",
+      "stride_category": "Tampering",
+      "title": "Coexistence timing config manipulation",
+      "description": "Attacker exploits local root access to overwrite the TDM hardware scheduler priority registers, denying Wi-Fi transmit timeslots and causing smartphone projection video to stutter",
+      "target_asset": "coexistence_timing_config",
+      "attack_surface": "Driver_sysfs_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Moderate",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.3, T5.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Modification of timing controls",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T8",
+      "stride_category": "Information_Disclosure",
+      "title": "IRK tracking of Cabin passengers",
+      "description": "Attacker sniffing BLE advertising channels harvests resolving keys (IRK) from memory, linking randomized MAC addresses to follow specific passengers as they approach/leave the vehicle",
+      "target_asset": "ble_identity_keys",
+      "attack_surface": "BLE_Advertising_Channel",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.2, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Eavesdropping on bluetooth identification beacons",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T9",
+      "stride_category": "Tampering",
+      "title": "Audio Stream Buffer manipulation",
+      "description": "Attacker taps the internal SDIO bus and injects high-amplitude audio data patterns into the dynamic DMA stream, producing deafening screeching noises through cabin speakers to distract the driver",
+      "target_asset": "audio_stream_buffers",
+      "attack_surface": "SDIO_Host_Bus",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.2, T17.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Modification of dynamic audio buffers",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T10",
+      "stride_category": "Denial_of_Service",
+      "title": "RF connector grounding to disable pairing",
+      "description": "Attacker physically shorts the module IPEX connector pin to ground on the PCB, preventing the receiver from registering any RF signals above the noise floor",
+      "target_asset": "active_connection_state",
+      "attack_surface": "Antenna_IPEX_Connectors",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T16.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Tampering with antenna connections",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T11",
+      "stride_category": "Tampering",
+      "title": "MAC Blacklist bypass via MAC Spoofing",
+      "description": "Attacker spoofing a passenger's MAC address bypasses the hostAP MAC filtering rules to gain access to the vehicle's diagnostic subnet",
+      "target_asset": "wifi_mac_blacklist",
+      "attack_surface": "Wi-Fi_RF_Hotspot",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "Medium",
+        "operational": "High",
+        "privacy": "High"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.2, T5.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Bypassing access control lists",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T12",
+      "stride_category": "Information_Disclosure",
+      "title": "Wi-Fi WPA3 PMK Sniffing",
+      "description": "Attacker records the WPA3 SAE handshakes from multiple client devices and runs a dictionary attack offline to extract the Pairwise Master Key, compromising hotspot privacy",
+      "target_asset": "wifi_passwords",
+      "attack_surface": "Wi-Fi_RF_Hotspot",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.2, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Eavesdropping on Wi-Fi handshake",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T13",
+      "stride_category": "Denial_of_Service",
+      "title": "BlueZ GATT connection descriptor exhaustion",
+      "description": "Attacker within proximity initiates thousands of concurrent incomplete BLE GATT pairing handshakes, exhausting connection tracking table slots and blocking legitimate phone-as-a-key access",
+      "target_asset": "active_connection_state",
+      "attack_surface": "BLE_Advertising_Channel",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.2, T8.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Resource exhaustion of short range link",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "WIFI_BT_T14",
+      "stride_category": "Information_Disclosure",
+      "title": "Unencrypted WiFi debug packets sniffing",
+      "description": "Attacker sniffs internal SDIO bus traces during calibration mode to capture unencrypted transmission parameters, leaking temporary session keys",
+      "target_asset": "wifi_passwords",
+      "attack_surface": "SDIO_Host_Bus",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Minor",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T28.2, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Hardware signal extraction",
+      "iso21434_clause": "clause-11"
+    }
+  ],
+
+  "diagnostic_trouble_codes": [
+    {
+      "dtc_code": "U015500",
+      "name": "Lost Communication with Infotainment Head Unit - SDIO interface Timeout",
+      "description": "The Combo wireless transceiver module has lost contact with the main host application processor over the SDIO/PCIe bus.",
+      "failure_trigger": "DMA transfer watchdog timer expires after 2000ms of inactivity.",
+      "safety_status": "Wireless hotspot and phone projection terminated; BT calls disconnected.",
+      "recovery_action": "Check SDIO bus clock parameters; trigger PCIe bus reset query."
+    },
+    {
+      "dtc_code": "B150113",
+      "name": "Combo Module RF Coaxial Antenna Line Fault",
+      "description": "The integrated VSWR detector registers high signal reflections on the shared Wi-Fi/BT output line.",
+      "failure_trigger": "VSWR value exceeds 4.5 during antenna impedance sweeping.",
+      "safety_status": "TX power level throttled to prevent baseband chipset damage.",
+      "recovery_action": "Check PCB trace connections and coaxial antenna connectors."
+    },
+    {
+      "dtc_code": "C150A49",
+      "name": "Coexistence Hardware Control Signal Failure",
+      "description": "The coexistence priority GPIO pins fail self-test validation on start.",
+      "failure_trigger": "Coexistence TDM register test fails to toggle priority state pins.",
+      "safety_status": "Wi-Fi and Bluetooth operate in non-coexistence mode, causing severe audio stutter.",
+      "recovery_action": "Run GPIO self-test diagnostic; update module controller firmware."
+    },
+    {
+      "dtc_code": "U150200",
+      "name": "WPA3 Hotspot SAE Handshake Failure Threshold Exceeded",
+      "description": "The Hostapd daemon registers excessive handshake authentication errors from local client nodes.",
+      "failure_trigger": "More than 50 SAE auth failures from a single MAC address within 60 seconds.",
+      "safety_status": "Target MAC address temporarily blacklisted for 30 minutes; alert logged.",
+      "recovery_action": "Verify if device is running a dictionary attack against in-cabin network."
+    },
+    {
+      "dtc_code": "C150D00",
+      "name": "Driver Signature Verification Failure",
+      "description": "The kernel driver refuses to load the combo module firmware patch due to signature validation error.",
+      "failure_trigger": "Crypto framework returns verification failed during driver firmware load phase.",
+      "safety_status": "Combo module de-activated; wireless communications unavailable.",
+      "recovery_action": "Check driver update files; verify root key validation certs."
+    },
+    {
+      "dtc_code": "U20051A",
+      "name": "IDSM Anomaly Warning - BLE Advertising Flood",
+      "description": "The IDSM detects an abnormally high rate of incoming BLE connection request packets.",
+      "failure_trigger": "BLE connection request packets exceed 100 per second on advertising channels.",
+      "safety_status": "BLE advertising scan window throttled; active pairing temporarily disabled.",
+      "recovery_action": "Perform RF sweep in cabin; clear warning after packet rate normalizes."
+    },
+    {
+      "dtc_code": "U20061A",
+      "name": "WPA3 PMK Key Derivation Failure",
+      "description": "The Hostapd daemon fails to complete the Simultaneous Authentication of Equals (SAE) hash computation due to internal cryptographic errors.",
+      "failure_trigger": "HKDF algorithm returns null key buffer during handshake verification.",
+      "safety_status": "Cabin hotspot disabled; warning message displayed on IHU settings page.",
+      "recovery_action": "Restart Hostapd daemon; check HSM key status."
+    },
+    {
+      "dtc_code": "U20071B",
+      "name": "Bluetooth Link Key Length Reduction Attempt Detected",
+      "description": "The BlueZ Security Manager detects a pairing request attempting to negotiate a link key length below the security minimum.",
+      "failure_trigger": "Requested entropy length is less than 16 bytes during SMP handshake.",
+      "safety_status": "Pairing request immediately terminated; MAC address flagged as suspicious.",
+      "recovery_action": "Audit device connection logs; prompt passenger to re-authenticate."
+    },
+    {
+      "dtc_code": "U20081C",
+      "name": "PCIe DMA Buffer Allocation Failure",
+      "description": "The host driver fails to allocate memory buffers for high-bandwidth SDIO/PCIe data streams.",
+      "failure_trigger": "Kernel memory allocation routine returns ENOMEM during driver DMA mapping.",
+      "safety_status": "Smartphone projection projection stream terminated; default audio fallback active.",
+      "recovery_action": "Flush kernel page cache; check for memory leaks in driver buffers."
+    }
+  ]
+}

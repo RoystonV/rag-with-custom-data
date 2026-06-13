@@ -1,0 +1,71 @@
+TARA Agentic RAG Pipeline - Explanation and Execution Flow
+
+1. OVERVIEW
+=========================================================
+The Fucytech RAG (Retrieval-Augmented Generation) Model is a multi-agent AI system designed to generate ISO 21434-compliant TARA (Threat Analysis and Risk Assessment) reports for automotive Electronic Control Units (ECUs). 
+
+It uses LangGraph to orchestrate a sequence of specialized AI agents (powered by Google Gemini) that retrieve relevant cybersecurity knowledge, design system architectures, identify threats, analyze damage scenarios, and generate attack trees. The final output is structured JSON matching a "golden schema," which is then exported as a professional PDF report and Markdown knowledge base.
+
+2. EXECUTION FLOW & CODE MAPPING
+=========================================================
+The entire task is initiated and controlled via the main entry point: `main.py`.
+
+Step 1: Initialization & Query Resolution (main.py -> components.py)
+---------------------------------------------------------
+- Run: `python main.py --query "BMS"`
+- Code: `main.py` parses the user query.
+- It calls `resolve_ecu()` and `build_enriched_query()` from `components.py` to identify the specific ECU (e.g., matching "BMS" to "Battery Management System") and enriches the query with context.
+
+Step 2: Document Ingestion (main.py -> ingest.py)
+---------------------------------------------------------
+- Code: `load_all_documents()` from `ingest.py` is called.
+- This loads all reference knowledge bases, PDF documents, and legacy JSON databases into a format suitable for vector embedding and retrieval.
+
+Step 3: Graph Construction (main.py -> pipeline.py)
+---------------------------------------------------------
+- Code: `build_graph(all_docs)` from `pipeline.py` is called.
+- This initializes the vector store retriever, ranker, and the LangGraph state machine. It sets up the sequential flow of specialized agent nodes.
+
+Step 4: Agentic Generation Pipeline (pipeline.py)
+---------------------------------------------------------
+The graph is invoked in `main.py` using `graph.invoke({...})`. This triggers the sequence defined in `pipeline.py`:
+
+Node 1: `retrieve`
+- Code: `retrieve(state)` in `pipeline.py`.
+- Action: Uses an embedding model and ranker to find the most relevant document chunks based on the enriched query.
+
+Node 2: `architect_node` (Agent 1)
+- Code: `architect_node(state)` in `pipeline.py`.
+- Action: Reads the retrieved documents and generates the ECU's system architecture (components, nodes, properties, and edges).
+
+Node 3: `threat_analysis_node` (Agent 2)
+- Code: `threat_analysis_node(state)` in `pipeline.py`.
+- Action: Analyzes the architecture to identify technical threats based on STRIDE methodologies (e.g., loss of integrity, spoofing).
+
+Node 4: `damage_scenario_node` (Agent 3)
+- Code: `damage_scenario_node(state)` in `pipeline.py`.
+- Action: Evaluates the identified threats to determine damage scenarios, assigning impact ratings (Safety, Financial, Operational, Privacy).
+
+Node 5: `threat_scenario_agent_node` (Agent 4)
+- Code: `threat_scenario_agent_node(state)` in `pipeline.py`.
+- Action: Links threats and damage scenarios to build context-aware Threat Scenarios (both derived from the architecture and user-defined high-level scenarios).
+
+Node 6: `generate_attack_trees_node` (Agent 5)
+- Code: `generate_attack_trees_node(state)` in `pipeline.py`.
+- Action: Generates React Flow compatible attack trees mapping the paths an attacker might take to exploit the identified threat scenarios.
+
+Node 7: `evaluate`
+- Code: `evaluate(state)` in `pipeline.py`.
+- Action: Combines all agent outputs. It standardizes IDs (UUIDs) across all components, ensures the data structure strictly adheres to the frontend application's golden JSON schema, and assigns a quality evaluation score.
+
+Step 5: Post-Processing & Export (main.py -> export_report.py)
+---------------------------------------------------------
+- After the pipeline completes, `main.py` saves the raw JSON to `outputs/Results/`.
+- Code: `generate_pdf()` and `generate_markdown()` from `export_report.py` are called.
+- Action: `export_report.py` parses the complex JSON structure. It extracts tables for Assets, Damage Scenarios, Threat Scenarios, Attack Paths, and Risk Ratings, formatting them into a premium PDF document using ReportLab. It also generates a Markdown summary to feed back into the knowledge base for future RAG queries.
+
+3. HOW CACHING & QUALITY CONTROL WORKS
+=========================================================
+- Inside `pipeline.py`, there is a quality control mechanism (`_should_retry`). 
+- If the final output lacks sufficient nodes or threat scenarios, the system evicts only the failing sections from the cache (`cache_manager.py`) and retries the generation.
+- To prevent API rate limits (like Google Gemini free tier quotas), `safe_generate()` uses deep back-off logic (`time.sleep`) to pause execution and try again automatically.

@@ -1,0 +1,813 @@
+{
+  "metadata": {
+    "ecu_id": "IHU_ECU",
+    "version": "1.0",
+    "category": "Infotainment & Connectivity",
+    "standards_referenced": [
+      "AUTOSAR_AP_R25-11",
+      "ISO21434:2021",
+      "ISO26262:2018",
+      "UNECE_R155",
+      "Android_Automotive_Security_Guide",
+      "OWASP_Software_Top_10",
+      "W3C_Vehicle_Signal_Specification"
+    ],
+    "purpose": "RAG knowledge base for TARA pipeline — Infotainment Head Unit (IHU) ECU domain knowledge",
+    "last_updated": "2026",
+    "notes": "Expanded with QNX Neutvisor partitioning details, Android Automotive OS (AAOS) CarService architecture, VHAL interface translations, and cabin HMI threat profiles."
+  },
+
+  "ecu_overview": {
+    "full_name": "Infotainment Head Unit (IHU) ECU",
+    "type": "high_connectivity_hmi",
+    "platform": "Android_Automotive_OS_and_QNX_Hypervisor",
+    "automation_level": {
+      "sae_j3016": "L0_to_L2",
+      "description": "IHU coordinates the human-machine interface (HMI) for driver interaction. It displays safety-critical warning overlays (e.g. ADAS alerts, lane departure warning indicators) and renders backup camera feeds."
+    },
+    "asil": "B",
+    "functional_safety_standard": "ISO26262",
+    "cybersecurity_standard": "ISO21434",
+    "primary_function": "Serves as the central interface for vehicle media, navigation rendering, settings configuration, and smartphone integration (CarPlay, Android Auto). It executes third-party and OEM-installed applications within a sandboxed environment, processes touch inputs, and distributes audio/video streams to vehicle screens and speakers.",
+    "core_pipeline": "USB/Wireless Inputs → Android HAL / Middleware Services → Video Decoders / GPU Rendering → LVDS/APIX Display Links → HMI Display Screen",
+    "operating_environment": "High-complexity software stack, high data-rate user media interfaces, safety-critical reverse-camera rendering loop.",
+    "key_characteristics": [
+      "Runs on multi-core high-performance SoC with GPU acceleration",
+      "QNX Hypervisor isolates safety-critical clusters from infotainment environments",
+      "Uses Android Automotive OS (AAOS) for consumer applications",
+      "Integrates Vehicle HAL (VHAL) to translate vehicle signals to Android apps",
+      "High connectivity through physical USB, auxiliary display links, and internal Ethernet"
+    ],
+    "ivi_specifics": {
+      "platform_layers": [
+        "Hypervisor (QNX)",
+        "Host OS (Android Automotive OS)",
+        "Middleware (CarService)",
+        "HMI Applications"
+      ],
+      "hmi_displays": [
+        "Center Stack Display",
+        "Digital Instrument Cluster",
+        "Head-Up Display (HUD)"
+      ],
+      "phone_projection": [
+        "Wireless Apple CarPlay",
+        "Wireless Android Auto"
+      ],
+      "vhal_mapping": "Translates Android CarPropertyManager API queries to CAN-FD / Ethernet SOME/IP frames"
+    }
+  },
+
+  "hardware": {
+    "application_soc_cores": {
+      "cpu": "Multi-core 64-bit ARM architecture optimized for automotive high-throughput processing",
+      "virtualization": "Hardware virtualization support for hypervisor hosting QNX and Android guest OS"
+    },
+    "gpu_rendering_pipeline": {
+      "gpu": "High-performance GPU supporting OpenGL ES 3.2 and Vulkan 1.1",
+      "decoders": "Hardware accelerated H.264/H.265 video decoders for camera feeds and phone projection"
+    },
+    "audio_dsp": {
+      "dsp": "Dedicated multi-channel audio DSP",
+      "roles": [
+        "Active Noise Cancellation (ANC)",
+        "Cabin voice command pre-processing",
+        "Multi-zone audio mixing"
+      ]
+    },
+    "video_serializer_deserializer": {
+      "interface": "Multi-channel APIX2/LVDS serializer interfaces",
+      "bandwidth": "Supports up to 3.0 Gbps per channel for display streams",
+      "display_outputs": [
+        "Center stacks",
+        "Rear seat entertainment screens"
+      ]
+    },
+    "communication_interfaces": [
+      "Automotive Ethernet (link to TCU and gateway, SOME/IP and audio streaming)",
+      "CAN-FD (connection to vehicle body signals, translated via VHAL)",
+      "LVDS/APIX2 (high-speed display video output lines)",
+      "USB 3.0 (physical ports in cabin for user storage media and mobile projection)"
+    ],
+    "memory": {
+      "flash": "High-capacity UFS 3.1 Flash for Android system partition, navigation maps, and cached applications",
+      "ram": "High-capacity LPDDR5 RAM for multitasking and active video buffers",
+      "secure_storage": "HSM-protected RPMB (Replay Protected Memory Block) partition for secure tokens"
+    }
+  },
+
+  "software": {
+    "platform": "Android_Automotive_OS_QNX",
+    "os": "QNX Neutvisor hosting AAOS and RTOS instrument cluster partition",
+    "ara_functional_clusters": [
+      {
+        "service": "Vehicle_HAL",
+        "full_name": "Vehicle Hardware Abstraction Layer",
+        "role": "Exposes vehicle properties (speed, gear, temperature) to Android framework",
+        "features": [
+          "CarPropertyManager routing",
+          "Property access control",
+          "Vehicle network protocol translation"
+        ],
+        "v2x_use": [
+          "Convert CAN speed and gear status into Android CarPropertyManager data",
+          "Restrict write commands from AAOS apps to internal vehicle buses"
+        ]
+      },
+      {
+        "service": "CarService",
+        "full_name": "Android Car System Service",
+        "role": "Coordinates automotive-specific subsystems inside Android OS",
+        "features": [
+          "Audio focus management",
+          "Power state coordination",
+          "HVAC and cabin settings interface"
+        ],
+        "v2x_use": [
+          "Manage audio focus across navigation instructions and music players",
+          "Coordinate cabin climate control application inputs"
+        ]
+      },
+      {
+        "service": "PackageManager",
+        "full_name": "Android Package Manager Service",
+        "role": "Validates and installs APK updates",
+        "features": [
+          "APK signature validation",
+          "Runtime permission management",
+          "Sandbox boundary enforcement"
+        ],
+        "v2x_use": [
+          "Enforce signature checks on system apps and third-party store packages",
+          "Enforce app sandbox restrictions and permission prompts"
+        ]
+      },
+      {
+        "service": "MediaServer",
+        "full_name": "Android MediaServer Daemon",
+        "role": "Processes media playback, audio routing, and codec mapping",
+        "features": [
+          "AudioFlinger multi-stream mixing",
+          "Stagefright playback framework",
+          "Camera service connection"
+        ],
+        "v2x_use": [
+          "Process user audio streams from Bluetooth and USB connections",
+          "Route reverse-camera feed overlay to display buffer"
+        ]
+      }
+    ],
+    "processing_pipeline": [
+      {
+        "stage": "User_Input_Capture",
+        "function": "Detects touch coordinates on screen or button presses on steering wheel",
+        "output": "input_event_coordinates"
+      },
+      {
+        "stage": "Middleware_Translation",
+        "function": "Translates inputs into application-level intents or VHAL properties",
+        "output": "vhal_translated_commands"
+      },
+      {
+        "stage": "Graphic_Composition",
+        "function": "GPU renders visual frame updates including map vectors and warning icons",
+        "output": "composed_framebuffer_frame"
+      },
+      {
+        "stage": "Display_Output",
+        "function": "Serializes display stream over LVDS link to physical screen",
+        "output": "lvds_differential_signals"
+      }
+    ],
+    "ota_update": {
+      "supported": true,
+      "mechanism": "Android A/B seamless update partitions triggered via telematics TCU connection",
+      "verification": "Android Verified Boot (AVB) 2.0 with OEM root key verification",
+      "rollback": true
+    }
+  },
+
+  "assets": [
+    {
+      "id": "user_profile_data",
+      "type": "user_data",
+      "description": "User account names, synchronized contacts list, call history, and calendar schedules",
+      "confidentiality": "high",
+      "integrity": "medium",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality is key — leak compromises user personal privacy (PII)",
+      "enisa_category": "Data Asset — User PII"
+    },
+    {
+      "id": "pairing_tokens",
+      "type": "cryptographic_keys",
+      "description": "Tokens and keys verifying pairing for Apple CarPlay, Android Auto, and user mobile devices",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality prevents unauthorized remote device connections and session hijacking",
+      "enisa_category": "Data Asset — Keys"
+    },
+    {
+      "id": "display_framebuffer",
+      "type": "processed_data",
+      "description": "Composed graphical outputs containing both infotainment content and safety warning overlays",
+      "confidentiality": "low",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Integrity is critical — corruption or freeze can hide vital safety warning overlays or backup camera view",
+      "enisa_category": "Data Asset — Display data"
+    },
+    {
+      "id": "vehicle_api_tokens",
+      "type": "cryptographic_keys",
+      "description": "Internal access tokens granting permissions to applications requesting data from VHAL/CarService",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality prevents malicious apps from sending unauthorized vehicle write commands",
+      "enisa_category": "Data Asset — Access Tokens"
+    },
+    {
+      "id": "android_apk_packages",
+      "type": "firmware",
+      "description": "Installed application binary archives (APKs) running inside the guest AAOS sandbox",
+      "confidentiality": "low",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents sideloading or execution of compromised or modified applications",
+      "enisa_category": "Software Asset — Applications"
+    },
+    {
+      "id": "ivi_firmware",
+      "type": "firmware",
+      "description": "System partitions containing the Android OS, QNX Hypervisor, recovery images, and system libraries",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Integrity prevents flashing of root-privilege backdoors and disabling of security managers",
+      "enisa_category": "Software Asset — ECU firmware"
+    },
+    {
+      "id": "wifi_pairing_passphrases",
+      "type": "configuration_data",
+      "description": "SSID credentials and passphrases generated dynamically for in-car passenger hotspots",
+      "confidentiality": "high",
+      "integrity": "high",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality prevents unauthorized local client sniffing of in-car bus traffic",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "vhal_permission_matrix",
+      "type": "configuration_data",
+      "description": "Access control lists defining which Android applications can read or write specific vehicle attributes",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents sandboxed third-party apps from modifying safety-critical CAN variables",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "ivi_cryptographic_trust_roots",
+      "type": "cryptographic_keys",
+      "description": "OEM public certificates stored inside HSM used to verify signatures of installed packages",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity ensures only officially approved applications are run by PackageManager",
+      "enisa_category": "Data Asset — Trust Roots"
+    },
+    {
+      "id": "voice_command_audio_cache",
+      "type": "user_data",
+      "description": "Temporary recordings of cabin occupants used for local voice command analysis",
+      "confidentiality": "high",
+      "integrity": "medium",
+      "availability": "low",
+      "cybersecurity_property": "Confidentiality protects cabin occupant privacy (PII)",
+      "enisa_category": "Data Asset — User PII"
+    }
+  ],
+
+  "data_flows": [
+    {
+      "id": "DF1",
+      "source": "USB_Port",
+      "destination": "CPU_Cores_Cluster",
+      "interface": "USB_3.0",
+      "protocol": "MTP_or_Mass_Storage",
+      "data": "media_file_packets",
+      "threats": [
+        "malicious_file_injection",
+        "buffer_overflow"
+      ],
+      "r155_reference": "T9.1"
+    },
+    {
+      "id": "DF2",
+      "source": "Touch_Controller",
+      "destination": "Vehicle_HAL",
+      "interface": "internal_I2C",
+      "protocol": "I2C_input_driver",
+      "data": "input_event_coordinates",
+      "threats": [
+        "input_injection",
+        "tampering"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF3",
+      "source": "Vehicle_HAL",
+      "destination": "Central_Gateway",
+      "interface": "CAN-FD",
+      "protocol": "CAN_signals",
+      "data": "vehicle_write_commands",
+      "threats": [
+        "unauthorized_can_injection",
+        "spoofing"
+      ],
+      "r155_reference": "T4.1, T5.1"
+    },
+    {
+      "id": "DF4",
+      "source": "CPU_Cores_Cluster",
+      "destination": "Display_Screen",
+      "interface": "LVDS",
+      "protocol": "APIX2_Display_Stream",
+      "data": "composed_framebuffer_frame",
+      "threats": [
+        "frame_buffer_tampering",
+        "DoS"
+      ],
+      "r155_reference": "T5.2, T8.1"
+    },
+    {
+      "id": "DF5",
+      "source": "TCU",
+      "destination": "PackageManager",
+      "interface": "Ethernet",
+      "protocol": "ara::ucm_agent",
+      "data": "android_apk_packages",
+      "threats": [
+        "malicious_apk_install",
+        "mitm"
+      ],
+      "r155_reference": "T12.1"
+    },
+    {
+      "id": "DF6",
+      "source": "Cabin_Microphone",
+      "destination": "audio_dsp",
+      "interface": "A2B_Bus",
+      "protocol": "digital_audio_stream",
+      "data": "voice_command_audio_cache",
+      "threats": [
+        "eavesdropping",
+        "audio_injection"
+      ],
+      "r155_reference": "T5.2, T7.1"
+    },
+    {
+      "id": "DF7",
+      "source": "PackageManager",
+      "destination": "ivi_cryptographic_trust_roots",
+      "interface": "internal_bus",
+      "protocol": "crypto_calls",
+      "data": "apk_signature_details",
+      "threats": [
+        "bypass_validation"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF8",
+      "source": "CPU_Cores_Cluster",
+      "destination": "vhal_permission_matrix",
+      "interface": "internal_memory",
+      "protocol": "permission_check",
+      "data": "app_vhal_access_request",
+      "threats": [
+        "privilege_escalation"
+      ],
+      "r155_reference": "T5.3"
+    },
+    {
+      "id": "DF9",
+      "source": "Wi-Fi_BT_Module",
+      "destination": "CarService",
+      "interface": "SDIO",
+      "protocol": "dynamic_projection",
+      "data": "phone_projection_stream",
+      "threats": [
+        "stream_interception",
+        "mitm"
+      ],
+      "r155_reference": "T4.2, T5.1"
+    },
+    {
+      "id": "DF10",
+      "source": "Central_Gateway",
+      "destination": "Vehicle_HAL",
+      "interface": "CAN-FD",
+      "protocol": "CAN_signals",
+      "data": "vehicle_speed_and_gears",
+      "threats": [
+        "spoofing"
+      ],
+      "r155_reference": "T4.1"
+    }
+  ],
+
+  "attack_surfaces": [
+    {
+      "entry": "IHU_USB_Ports",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "Passenger-accessible USB charging and media connection points in the cabin dashboard console",
+      "attack_examples": [
+        "Attacker connects a BadUSB device mimicking a keyboard to inject terminal commands during startup",
+        "Attacker mounts a partition containing corrupted audio files triggering a parsing exploit in MediaServer",
+        "Attacker uses a USB interface to exploit a heap overflow in the USB stack"
+      ],
+      "r155_reference": "T9.1, T17.2"
+    },
+    {
+      "entry": "Android_App_Sandbox",
+      "type": "local",
+      "access": "wireless_proximity",
+      "description": "The logical runtime boundaries separating installed Android packages from the underlying system",
+      "attack_examples": [
+        "Malicious third-party media app exploits local privilege escalation to read contact book storage",
+        "Side-loaded APK bypasses VHAL permission checks to send unauthorized steering settings commands",
+        "Exploiting a buffer overflow in MediaServer from a sandboxed app context"
+      ],
+      "r155_reference": "T5.3"
+    },
+    {
+      "entry": "Touch_Interface_Screen",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "Physical capacitive touchscreen interface overlaying the dashboard LCD panel",
+      "attack_examples": [
+        "Attacker mounts a physical touch simulator to inject automated clicks bypassing system prompts",
+        "Tapjacking attack overlays invisible window to trick the user into granting sensitive API permissions"
+      ],
+      "r155_reference": "T9.1"
+    },
+    {
+      "entry": "OBD_Diagnostic_Link",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "Physical OBD-II connector located under the steering wheel dashboard, allowing vehicle diagnostics",
+      "attack_examples": [
+        "Attacker connects diagnostic hardware to initiate firmware read procedures on the IHU system partition",
+        "Attacker injects diagnostic commands to bypass VHAL write protection controls"
+      ],
+      "r155_reference": "T9.1, T18.3"
+    },
+    {
+      "entry": "Coaxial_Display_Link",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "LVDS coaxial cable connecting the IHU host processor to the auxiliary cabin instrument cluster screen",
+      "attack_examples": [
+        "Attacker splices the LVDS link to sniff displayed navigation maps",
+        "Attacker injects custom video frames to override safety warnings displayed to the driver"
+      ],
+      "r155_reference": "T16.3"
+    },
+    {
+      "entry": "Microphone_A2B_Bus",
+      "type": "physical_bus",
+      "access": "physical_direct",
+      "description": "Analog Devices A2B communication bus carrying microphone feeds from cabin headliner to main PCB",
+      "attack_examples": [
+        "Attacker connects a hardware listener to record private cabin conversations",
+        "Attacker injects custom audio command profiles to trigger voice assistants without driver interaction"
+      ],
+      "r155_reference": "T16.3, T7.1"
+    }
+  ],
+
+  "threat_catalog": [
+    {
+      "id": "IHU_T1",
+      "stride_category": "Elevation_of_Privilege",
+      "title": "Android Sandbox Escape via MediaServer Vulnerability",
+      "description": "A side-loaded or store-installed application exploits a known buffer overflow in the Android MediaServer daemon (e.g. stagefright family) to gain root privileges on the OS, allowing it to read private contact logs and bypass VHAL access controls",
+      "target_asset": "user_profile_data",
+      "attack_surface": "Android_App_Sandbox",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Medium",
+        "operational": "Minor",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T5.3, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Malware side-loading",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T2",
+      "stride_category": "Tampering",
+      "title": "USB Interface command Injection (BadUSB)",
+      "description": "Attacker connects a specialized USB microcontroller programmed to act as a keyboard into the vehicle's USB media port. It waits for system startup and executes rapid shell command strings to overwrite boot configurations and plant backdoors",
+      "target_asset": "vehicle_api_tokens",
+      "attack_surface": "IHU_USB_Ports",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "High",
+        "operational": "High",
+        "privacy": "High"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T9.1, T17.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Unauthorized hardware connection",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T3",
+      "stride_category": "Denial_of_Service",
+      "title": "Safety-Overlay Screen Freeze (Backup Camera Block)",
+      "description": "An application leaks graphic resources or crashes the compositor daemon, causing the active screen framebuffer to lock. The backup camera video stream is blocked, showing a frozen image to the driver who is reversing towards an obstacle",
+      "target_asset": "display_framebuffer",
+      "attack_surface": "Android_App_Sandbox",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Critical",
+        "financial": "Medium",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.2, T8.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Denial of service of camera feedback",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T4",
+      "stride_category": "Spoofing",
+      "title": "Touch Input Injection to Initiate Cabin Commands",
+      "description": "An attacker uses a capacitive injection device behind the bezel of the dashboard screen, generating spurious touch coordinates that trigger remote door unlocks or change vehicle operating settings in the configuration menu",
+      "target_asset": "vehicle_api_tokens",
+      "attack_surface": "Touch_Interface_Screen",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "High",
+        "operational": "Moderate",
+        "privacy": "Medium"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T9.1, T5.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Interface spoofing",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T5",
+      "stride_category": "Tampering",
+      "title": "Malicious App APK Store Injection",
+      "description": "Attacker uploads a modified system utility app to the local OEM app repository, signing it with a leaked or spoofed key, bypassing package manager signature validation during silent store updates",
+      "target_asset": "android_apk_packages",
+      "attack_surface": "Android_App_Sandbox",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Medium",
+        "financial": "High",
+        "operational": "High",
+        "privacy": "High"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Compromise of app repository",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T6",
+      "stride_category": "Information_Disclosure",
+      "title": "Cabin Eavesdropping via Microphone tap",
+      "description": "Attacker splices the A2B bus physical wires in the headliner and records voice commands containing navigation destination history or Bluetooth call data",
+      "target_asset": "voice_command_audio_cache",
+      "attack_surface": "Microphone_A2B_Bus",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T16.3, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Interception of cabin acoustics",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T7",
+      "stride_category": "Tampering",
+      "title": "VHAL Access policy manipulation",
+      "description": "Attacker gains local root access and modifies the compiled VHAL permission policy file inside eMMC, granting sandboxed multimedia apps the right to broadcast CAN messages",
+      "target_asset": "vhal_permission_matrix",
+      "attack_surface": "Android_App_Sandbox",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "High",
+        "operational": "Critical",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.3, T9.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Modification of access control policies",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T8",
+      "stride_category": "Information_Disclosure",
+      "title": "Hotspot passphrase harvest",
+      "description": "Attacker executes local directory traversal inside Android config path to harvest cabin Wi-Fi WPA3 pre-shared keys, enabling unauthorized external clients to link to vehicle systems",
+      "target_asset": "wifi_pairing_passphrases",
+      "attack_surface": "Android_App_Sandbox",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Medium",
+        "operational": "Medium",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T5.3, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Harvesting of wireless passwords",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T9",
+      "stride_category": "Tampering",
+      "title": "AVB Trust Root substitution",
+      "description": "Attacker leverages JTAG hardware debugging to overwrite the stored public keys inside HSM, enabling the flashing of custom, backdoored Android system firmware partitions",
+      "target_asset": "ivi_cryptographic_trust_roots",
+      "attack_surface": "OBD_Diagnostic_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Severe",
+        "operational": "Critical",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T9.1, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Bypass of secure boot validation",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T10",
+      "stride_category": "Denial_of_Service",
+      "title": "USB Interface flooding",
+      "description": "Attacker connects an electrical USB Killer device to the cabin USB media port, discharging high-voltage pulses to destroy physical receiver pins and lock up the central CPU SoC",
+      "target_asset": "display_framebuffer",
+      "attack_surface": "IHU_USB_Ports",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "High",
+        "operational": "Severe",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T17.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Physical destruction via interface overload",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T11",
+      "stride_category": "Tampering",
+      "title": "LVDS Display Stream Injection",
+      "description": "Attacker taps into the APIX2/LVDS display stream and injects modified video frames containing a false speedometer readout, tricking the driver into driving dangerously fast",
+      "target_asset": "display_framebuffer",
+      "attack_surface": "Coaxial_Display_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T16.3, T5.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Spoofing of HMI display output",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T12",
+      "stride_category": "Tampering",
+      "title": "Bootloader firmware modification via JTAG",
+      "description": "Attacker connects directly to board JTAG pins and patches the early stage bootloader to bypass hypervisor isolation checks, allowing direct Android guest memory writes to safety-critical cluster partitions",
+      "target_asset": "ivi_firmware",
+      "attack_surface": "OBD_Diagnostic_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Severe",
+        "operational": "Critical",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T28.2, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Bypass of hypervisor restrictions",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T13",
+      "stride_category": "Tampering",
+      "title": "VHAL Signal Injection to Alter Speedometer",
+      "description": "Attacker utilizes compromised sandboxed Android service to publish spoofed speed properties to the VHAL manager, displaying false speed limits and metrics to the driver",
+      "target_asset": "display_framebuffer",
+      "attack_surface": "Android_App_Sandbox",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T4.1, T5.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Manipulation of displayed telemetry",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "IHU_T14",
+      "stride_category": "Information_Disclosure",
+      "title": "Unencrypted App Log PII harvesting",
+      "description": "Attacker uses unauthenticated logcat access over USB debugging interface to harvest local application log files containing sensitive passenger coordinate search inputs",
+      "target_asset": "user_profile_data",
+      "attack_surface": "IHU_USB_Ports",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T9.1, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Leakage of personal data via system logs",
+      "iso21434_clause": "clause-11"
+    }
+  ],
+
+  "diagnostic_trouble_codes": [
+    {
+      "dtc_code": "U025A00",
+      "name": "Lost Communication with Digital Instrument Cluster",
+      "description": "The IHU has lost the LVDS high-speed graphic sync connection with the instrument cluster display driver.",
+      "failure_trigger": "APIX2 link lock detection status transitions to low for more than 100ms.",
+      "safety_status": "Cluster displays fail-safe backup status state; ADAS alerts routed to head-up display.",
+      "recovery_action": "Check coax harness connections and APIX2 deserializer registers."
+    },
+    {
+      "dtc_code": "B140211",
+      "name": "Capacitive Touch Screen Sensor Circuit Short to Ground",
+      "description": "The touchscreen controller detects an electrical short on the capacitive sensor matrix.",
+      "failure_trigger": "I2C read returns status register indicating short circuit on channel X/Y.",
+      "safety_status": "Touch input disabled; system switches to physical steering wheel steering-knob controls.",
+      "recovery_action": "Inspect capacitive touch panel and flexible PCB connector."
+    },
+    {
+      "dtc_code": "U115600",
+      "name": "VHAL Communication Interface Timeout",
+      "description": "The Android Automotive OS Vehicle HAL daemon fails to read properties from the micro-controller domain.",
+      "failure_trigger": "VHAL property query returns TIMEOUT error code for 3 consecutive queries.",
+      "safety_status": "AAOS car application values frozen; user cannot change climate or drive modes via touch screen.",
+      "recovery_action": "Restart CarService daemon; check CAN routing to VHAL MCU."
+    },
+    {
+      "dtc_code": "C140300",
+      "name": "PackageManager Package Signature Verification Failure",
+      "description": "A system critical application package fails cryptographic signature check against stored trust roots.",
+      "failure_trigger": "Verification check returns signature mismatch for package com.android.car.service.",
+      "safety_status": "Package launch blocked; system runs with degraded service permissions.",
+      "recovery_action": "Perform full OTA recovery update; check HSM key status."
+    },
+    {
+      "dtc_code": "U20101A",
+      "name": "OS Resource Allocation Warning - Out of Memory",
+      "description": "The low-memory killer (LMK) daemon on Android guest OS reports memory exhaustion.",
+      "failure_trigger": "Available LPDDR5 system RAM drops below 300MB for 30 consecutive seconds.",
+      "safety_status": "Third-party applications terminated; high-priority system tasks kept active.",
+      "recovery_action": "Terminate active processes; analyze memory leaks in custom applications."
+    },
+    {
+      "dtc_code": "U20031B",
+      "name": "IDSM Anomaly Warning - VHAL Privilege Abuse",
+      "description": "The Intrusion Detection System Manager detects an unauthorized application attempting to call a protected VHAL API.",
+      "failure_trigger": "Unprivileged UID attempts to access write permission property vehicle_speed.",
+      "safety_status": "VHAL access blocked; UID permissions revoked; log updated.",
+      "recovery_action": "Verify application signatures; run malware audit on target APK."
+    }
+  ]
+}

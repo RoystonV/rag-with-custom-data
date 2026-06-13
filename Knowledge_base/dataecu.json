@@ -1,0 +1,423 @@
+{
+  "metadata": {
+    "version": "5.0",
+    "standard": "AUTOSAR + ISO21434",
+    "purpose": "RAG + Threat Modeling + TARA",
+    "structure": "graph_ready",
+    "notes": "Complete vehicle-level ECU knowledge base with assets, flows, threats, and security controls"
+  },
+  "ecus": [
+    {
+      "id": "ABS",
+      "type": "safety_critical",
+      "platform": "CP",
+      "asil": "C",
+      "hardware": {
+        "mcu": "lockstep_safety_mcu",
+        "sensors": [
+          "wheel_speed_FL",
+          "FR",
+          "RL",
+          "RR"
+        ],
+        "actuators": [
+          "hydraulic_valves",
+          "pump_motor"
+        ],
+        "interfaces": [
+          "CAN",
+          "FlexRay",
+          "ICU",
+          "PWM"
+        ]
+      },
+      "software": {
+        "application": [
+          "wheel_slip_control"
+        ],
+        "bsw": [
+          "CanIf",
+          "PduR",
+          "Com",
+          "SecOC",
+          "Dcm",
+          "Dem",
+          "NvM"
+        ]
+      },
+      "assets": [
+        {
+          "id": "abs_fw",
+          "type": "firmware"
+        },
+        {
+          "id": "wheel_speed",
+          "type": "sensor_data"
+        },
+        {
+          "id": "brake_cmd",
+          "type": "actuator_signal"
+        },
+        {
+          "id": "abs_can_msg",
+          "type": "pdu"
+        }
+      ],
+      "security_controls": [
+        {
+          "type": "SecOC",
+          "mechanism": "AES-CMAC",
+          "protects": "CAN_messages"
+        },
+        {
+          "type": "E2E",
+          "mechanism": "CRC+counter"
+        }
+      ],
+      "data_flows": [
+        {
+          "source": "wheel_speed_sensor",
+          "destination": "abs_algo",
+          "interface": "ICU",
+          "threats": [
+            "spoofing",
+            "tampering"
+          ]
+        },
+        {
+          "source": "abs_algo",
+          "destination": "hydraulic_valves",
+          "interface": "PWM",
+          "threats": [
+            "command_injection"
+          ]
+        }
+      ],
+      "attack_surfaces": [
+        {
+          "entry": "CAN",
+          "type": "network"
+        },
+        {
+          "entry": "OBD",
+          "type": "diagnostic"
+        }
+      ]
+    },
+    {
+      "id": "BMS",
+      "type": "safety_critical",
+      "platform": "CP",
+      "asil": "D",
+      "hardware": {
+        "mcu": "safety_mcu",
+        "interfaces": [
+          "SPI",
+          "CAN",
+          "LIN"
+        ]
+      },
+      "assets": [
+        {
+          "id": "soc",
+          "type": "state_of_charge"
+        },
+        {
+          "id": "soh",
+          "type": "state_of_health"
+        },
+        {
+          "id": "cell_voltage",
+          "type": "sensor_data"
+        }
+      ],
+      "security_controls": [
+        {
+          "type": "SecOC",
+          "mechanism": "CMAC"
+        },
+        {
+          "type": "HSM",
+          "mechanism": "key_storage"
+        }
+      ],
+      "attack_surfaces": [
+        "CAN",
+        "SPI",
+        "UDS"
+      ]
+    },
+    {
+      "id": "Gateway",
+      "type": "network_core",
+      "platform": "CP",
+      "hardware": {
+        "interfaces": [
+          "CAN",
+          "Ethernet",
+          "LIN",
+          "FlexRay"
+        ]
+      },
+      "software": {
+        "modules": [
+          "PduR",
+          "Firewall",
+          "IdsM",
+          "DoIP"
+        ]
+      },
+      "assets": [
+        "routing_table",
+        "firewall_rules"
+      ],
+      "security_controls": [
+        {
+          "type": "Firewall",
+          "mechanism": "packet_filtering"
+        },
+        {
+          "type": "IDS",
+          "mechanism": "anomaly_detection"
+        }
+      ],
+      "attack_surfaces": [
+        "Ethernet",
+        "DoIP",
+        "OBD"
+      ]
+    },
+    {
+      "id": "IVI",
+      "type": "high_attack_surface",
+      "platform": "AP",
+      "hardware": {
+        "interfaces": [
+          "Bluetooth",
+          "WiFi",
+          "USB"
+        ]
+      },
+      "assets": [
+        "user_data",
+        "apps",
+        "vehicle_api_access"
+      ],
+      "attack_surfaces": [
+        "Bluetooth",
+        "WiFi",
+        "USB"
+      ]
+    },
+    {
+      "id": "ADAS",
+      "type": "perception_system",
+      "platform": "AP",
+      "hardware": {
+        "interfaces": [
+          "Camera",
+          "Radar",
+          "LiDAR",
+          "Ethernet"
+        ]
+      },
+      "assets": [
+        "sensor_data",
+        "object_list"
+      ],
+      "security_controls": [
+        {
+          "type": "E2E",
+          "mechanism": "data_integrity"
+        }
+      ],
+      "attack_surfaces": [
+        "sensor_spoofing",
+        "Ethernet"
+      ]
+    },
+    {
+      "id": "TCU",
+      "type": "external_entry",
+      "platform": "AP",
+      "hardware": {
+        "interfaces": [
+          "Cellular",
+          "Ethernet"
+        ]
+      },
+      "assets": [
+        "ota_package",
+        "credentials",
+        "vehicle_data"
+      ],
+      "security_controls": [
+        {
+          "type": "TLS",
+          "mechanism": "secure_comm"
+        },
+        {
+          "type": "signature",
+          "mechanism": "OTA_auth"
+        }
+      ],
+      "attack_surfaces": [
+        "cellular",
+        "OTA"
+      ]
+    },
+    {
+      "id": "VCU",
+      "type": "central_control",
+      "platform": "CP+AP",
+      "asil": "D",
+      "assets": [
+        "torque_cmd",
+        "vehicle_state"
+      ],
+      "attack_surfaces": [
+        "CAN",
+        "Ethernet"
+      ]
+    },
+    {
+      "id": "EPS",
+      "type": "steering",
+      "platform": "CP",
+      "asil": "D",
+      "assets": [
+        "steering_angle",
+        "motor_control"
+      ],
+      "attack_surfaces": [
+        "FlexRay",
+        "CAN"
+      ]
+    },
+    {
+      "id": "ESC",
+      "type": "stability_control",
+      "platform": "CP",
+      "asil": "D",
+      "assets": [
+        "yaw_rate",
+        "stability_state"
+      ],
+      "attack_surfaces": [
+        "CAN"
+      ]
+    },
+    {
+      "id": "Powertrain",
+      "type": "engine_control",
+      "platform": "CP",
+      "assets": [
+        "engine_rpm",
+        "fuel_injection"
+      ],
+      "attack_surfaces": [
+        "CAN"
+      ]
+    },
+    {
+      "id": "Transmission",
+      "type": "gear_control",
+      "platform": "CP",
+      "assets": [
+        "gear_state",
+        "shift_logic"
+      ],
+      "attack_surfaces": [
+        "CAN"
+      ]
+    }
+  ],
+  "inter_ecu_relationships": [
+    {
+      "from": "TCU",
+      "to": "Gateway",
+      "protocol": "Ethernet",
+      "data": "OTA"
+    },
+    {
+      "from": "Gateway",
+      "to": "VCU",
+      "protocol": "CAN"
+    },
+    {
+      "from": "VCU",
+      "to": "ABS",
+      "protocol": "CAN",
+      "data": "brake"
+    },
+    {
+      "from": "VCU",
+      "to": "EPS",
+      "protocol": "FlexRay",
+      "data": "steering"
+    },
+    {
+      "from": "VCU",
+      "to": "Powertrain",
+      "protocol": "CAN",
+      "data": "torque"
+    },
+    {
+      "from": "VCU",
+      "to": "Transmission",
+      "protocol": "CAN",
+      "data": "gear"
+    },
+    {
+      "from": "ABS",
+      "to": "ESC",
+      "protocol": "CAN"
+    },
+    {
+      "from": "ADAS",
+      "to": "VCU",
+      "protocol": "Ethernet"
+    }
+  ],
+  "threat_catalog": [
+    {
+      "id": "T1",
+      "type": "Spoofing",
+      "targets": [
+        "sensor_data",
+        "CAN_messages"
+      ]
+    },
+    {
+      "id": "T2",
+      "type": "Tampering",
+      "targets": [
+        "firmware",
+        "messages"
+      ]
+    },
+    {
+      "id": "T3",
+      "type": "DoS",
+      "targets": [
+        "bus",
+        "ECU"
+      ]
+    },
+    {
+      "id": "T4",
+      "type": "Replay",
+      "targets": [
+        "CAN_messages"
+      ]
+    },
+    {
+      "id": "T5",
+      "type": "PrivilegeEscalation",
+      "targets": [
+        "diagnostics",
+        "IVI"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+\documentclass[12pt]{report}
+
+\usepackage[margin=1in, paperwidth=8.3in, paperheight=11.7in]{geometry}
+\usepackage{array}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{pgf}
+\usepackage{pgfpages}
+\usepackage{ragged2e}
+\usepackage[colorlinks=true, linktoc=all, linkcolor=black, citecolor=black, urlcolor=black]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage{longtable}
+\usepackage{parskip}
+\usepackage{setspace}
+
+\lstset{
+  basicstyle=\small\ttfamily,
+  breaklines=true,
+  frame=single,
+  captionpos=b,
+  xleftmargin=10pt,
+  xrightmargin=10pt,
+}
+
+\pgfpagesdeclarelayout{boxed}
+{
+  \edef\pgfpageoptionborder{0pt}
+}
+{
+  \pgfpagesphysicalpageoptions
+  {
+    logical pages=1,
+  }
+  \pgfpageslogicalpageoptions{1}
+  {
+    border code=\pgfsetlinewidth{3pt}\pgfstroke,
+    border shrink=\pgfpageoptionborder,
+    resized width=0.9\pgfphysicalwidth,
+    resized height=0.9\pgfphysicalheight,
+    center=\pgfpoint{0.5\pgfphysicalwidth}{.5\pgfphysicalheight}
+  }
+}
+\pgfpagesuselayout{boxed}
+
+\newcommand{\ProjectTitle}{Agentic Retrieval-Augmented Generation (RAG) Pipeline for ISO 21434-Compliant Automotive TARA Report Generation}
+\newcommand{\StudentName}{T Keerthana}
+\newcommand{\StudentUSN}{01FE22BEC073}
+\newcommand{\GuideName}{Prof. Bhagyashree}
+\newcommand{\AcademicYear}{2025--2026}
+\newcommand{\Semester}{VIII}
+\newcommand{\InternshipCompany}{Fucytech}
+\newcommand{\DepartmentName}{Electronics and Communication Engineering}
+
+\newcommand{\placeholder}[1]{\noindent\textit{#1}}
+\newcommand{\safeincludegraphics}[2][]{%
+\IfFileExists{#2}{\includegraphics[#1]{#2}}{\fbox{\parbox[c][2.5cm][c]{0.8\linewidth}{\centering Add image file: #2}}}%
+}
+
+\begin{document}
+
+%--------------------------------------------------------------
+% COVER PAGE
+%--------------------------------------------------------------
+\begin{center}
+\safeincludegraphics[width=6.3in]{BVB.png}
+\end{center}
+
+\begin{center}
+\begin{Large}
+\textbf{\linebreak Department of\linebreak \DepartmentName}
+\end{Large}
+\end{center}
+
+\begin{center}
+\begin{Large}
+\textbf{\linebreak\linebreak Internship Project Report \vspace{0.5cm}\\on}
+\end{Large}
+\end{center}
+
+\begin{center}
+\begin{LARGE}
+\textbf{\ProjectTitle\linebreak\\}
+\end{LARGE}
+\end{center}
+
+\vspace{2cm}
+\begin{flushleft}
+\textbf{By:}
+\begin{large}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l X r@{}}
+\textbf{1.} & \textbf{\StudentName} & USN: \StudentUSN \\
+\end{tabularx}
+\end{center}
+\vspace{1cm}
+\end{large}
+\begin{Large}
+\textbf{Semester: \Semester, \AcademicYear}
+\end{Large}
+\end{flushleft}
+
+\begin{flushright}
+\begin{Large}
+Under the Guidance of \linebreak\\
+\textbf{\GuideName}
+\end{Large}
+\end{flushright}
+
+%--------------------------------------------------------------
+% CERTIFICATE PAGE
+%--------------------------------------------------------------
+\newpage
+\begin{center}
+{\color{brown}\textbf{K.L.E SOCIETY'S\\
+\begin{small}KLE Technological University,\\
+\end{small}
+HUBBALLI-580031\\}}
+\begin{large}
+{\color{brown}\textbf{\AcademicYear \linebreak}}
+\safeincludegraphics[width=1in]{certkle.png}
+\ \\
+\ \ \ \\
+Department of \DepartmentName \linebreak
+\end{large}
+\begin{Large}
+{\color{violet}\textbf{CERTIFICATE}} \linebreak
+\end{Large}
+\begin{minipage}{0.92\textwidth}
+\justifying
+This is to certify that the internship project entitled \textbf{``\ProjectTitle''} is a bonafide work carried out by \textbf{\StudentName\ (\StudentUSN)}. The internship project report has been approved as it satisfies the requirements prescribed by the university curriculum for B.E. (\Semester{} Semester) in the School of Electronics and Communication Engineering of KLE Technological University for the academic year \AcademicYear.
+\end{minipage}
+\end{center}
+
+\vspace{2cm}
+\begin{minipage}{0.45\textwidth}
+\textbf{Guide / Supervisor:}\\[1.5cm]
+\textbf{\GuideName}\\
+Department of \DepartmentName\\
+KLE Technological University
+\end{minipage}
+\hfill
+\begin{minipage}{0.45\textwidth}
+\textbf{Head of Department:}\\[1.5cm]
+\underline{\hspace{5cm}}\\
+Department of \DepartmentName\\
+KLE Technological University
+\end{minipage}
+
+\vspace{1cm}
+\begin{flushleft}
+\textbf{Organization Seal:} \underline{\hspace{5cm}}
+\end{flushleft}
+
+%--------------------------------------------------------------
+% DECLARATION
+%--------------------------------------------------------------
+\newpage
+\begin{center}
+\begin{Large}\textbf{DECLARATION}\end{Large}
+\end{center}
+\vspace{1cm}
+\justifying
+I hereby declare that the internship project report titled \textbf{``\ProjectTitle''} is a record of original work carried out by me during my internship at \textbf{\InternshipCompany}. The information and results presented are genuine and have not been submitted to any other institution or published previously.
+
+\vspace{2cm}
+\begin{flushleft}
+\textbf{Signature:} \underline{\hspace{5cm}}\\[0.5cm]
+\textbf{Name:} \StudentName\\[0.5cm]
+\textbf{USN:} \StudentUSN\\[0.5cm]
+\textbf{Date:} May 2026
+\end{flushleft}
+
+%--------------------------------------------------------------
+% ACKNOWLEDGEMENT
+%--------------------------------------------------------------
+\newpage
+\begin{center}
+\begin{Large}\textbf{ACKNOWLEDGEMENT}\end{Large}
+\end{center}
+\vspace{1cm}
+\justifying
+I express my sincere gratitude to the management and technical team at \textbf{Fucytech} for providing this remarkable opportunity to work on a cutting-edge automotive cybersecurity project. Their constant mentorship, support, and guidance were invaluable throughout this internship.
+
+I also thank my college faculty, department head, and placement cell for coordinating and facilitating the internship programme. This experience has significantly contributed to both technical and professional growth.
+
+%--------------------------------------------------------------
+% ABSTRACT
+%--------------------------------------------------------------
+\newpage
+\begin{center}
+\begin{Large}\textbf{ABSTRACT}\end{Large}
+\end{center}
+\vspace{1cm}
+\justifying
+The rapid proliferation of connected and software-defined vehicles has created an unprecedented demand for robust cybersecurity practices in the automotive domain. The \textbf{ISO/SAE 21434} standard mandates a structured \textbf{Threat Analysis and Risk Assessment (TARA)} process for all automotive Electronic Control Units (ECUs). However, generating a comprehensive, accurate, and standards-compliant TARA document is a highly specialized, time-intensive activity that demands deep domain expertise.
+
+This internship project, executed at \textbf{Fucytech}, presents the design, development, and deployment of an \textbf{Agentic Retrieval-Augmented Generation (RAG) Pipeline}---codenamed the \textbf{``TARA Agent''}---that automates the end-to-end generation of ISO 21434-compliant TARA reports for automotive ECUs.
+
+\textbf{Objectives:} The primary objective was to build a multi-agent AI system capable of (a) ingesting a heterogeneous cybersecurity knowledge base, (b) retrieving contextually relevant information via a vector database, (c) orchestrating specialized AI agents to perform architecture design, threat discovery, damage assessment, and attack tree generation, and (d) exporting structured JSON and professional PDF/Markdown reports.
+
+\textbf{Methods:} The pipeline was built using \textbf{LangGraph} for agent orchestration, \textbf{Google Gemini 2.5 Flash} as the Large Language Model (LLM), \textbf{Weaviate} as the cloud vector database, and \textbf{Haystack} as the RAG framework. Knowledge sources include MITRE ATT\&CK (Mobile \& ICS), CAPEC, CWE, ISO 21434 clauses, Annex F, ECU reference databases, and domain-specific knowledge bases. Embeddings were generated using \texttt{BAAI/bge-small-en-v1.5} and re-ranked using a cross-encoder model.
+
+\textbf{Results:} The pipeline successfully generated complete, frontend-ready TARA JSON reports for multiple automotive ECUs including the Battery Management System (BMS), Anti-lock Braking System (ABS), and In-Vehicle Infotainment (IVI). The output JSON schema was verified to be directly importable into the \textbf{TARA X-Press} ReactFlow visualization frontend. A built-in quality control loop with selective cache-based retry logic ensured output completeness.
+
+\textbf{Conclusions:} This project demonstrates that a well-orchestrated agentic RAG system can significantly reduce the time and expertise required to produce ISO 21434-compliant TARA documents. The pipeline achieved consistent, structured outputs with deterministic UUID linkages, STRIDE-mapped threat scenarios, and multi-dimensional impact ratings.
+
+%--------------------------------------------------------------
+% TABLE OF CONTENTS
+%--------------------------------------------------------------
+\newpage
+\tableofcontents
+\newpage

@@ -1,0 +1,806 @@
+{
+  "metadata": {
+    "ecu_id": "TCU_ECU",
+    "version": "1.0",
+    "category": "Infotainment & Connectivity",
+    "standards_referenced": [
+      "AUTOSAR_AP_R25-11",
+      "ISO21434:2021",
+      "ISO26262:2018",
+      "UNECE_R155",
+      "3GPP_TS_36.331_LTE",
+      "3GPP_TS_38.331_5G",
+      "RFC8446_TLS_1.3",
+      "RFC5280_X.509",
+      "ETSI_TS_102_221_UICC"
+    ],
+    "purpose": "RAG knowledge base for TARA pipeline — Telematics Control Unit (TCU) domain knowledge",
+    "last_updated": "2026",
+    "notes": "Expanded with high-density Cellular NAD baseband specs, eSIM UICC configurations, crash-triggered eCall safety loops, and mutual TLS (mTLS) cryptographic tunnels."
+  },
+
+  "ecu_overview": {
+    "full_name": "Telematics Control Unit (TCU) ECU",
+    "type": "communication_gateway",
+    "platform": "Embedded_Linux_RTOS",
+    "automation_level": {
+      "sae_j3016": "L0_to_L4",
+      "description": "TCU coordinates the deployment of remote OTA update packages to all target ECUs including L1-L4 ADAS and steering controllers."
+    },
+    "asil": "B",
+    "functional_safety_standard": "ISO26262",
+    "cybersecurity_standard": "ISO21434",
+    "primary_function": "Establishes a continuous secure cellular link (LTE/5G) between the vehicle and the OEM cloud infrastructure. It coordinates over-the-air (OTA) updates, transmits telemetry data, provides eCall emergency assistance, and routes remote control commands (such as climate initiation or door unlock) to the vehicle gateway.",
+    "core_pipeline": "Cellular RF Antennas → Network Access Device (NAD) → TLS Tunnel Daemon → OTA Update Manager / Telemetry Logger → Ethernet SOME/IP → Vehicle Gateway",
+    "operating_environment": "Always-on, exposed to remote cellular base stations, safety-critical eCall functions, remote OTA deployment coordinator.",
+    "key_characteristics": [
+      "Dedicated cellular Network Access Device (NAD) subsystem",
+      "Secure eSIM (UICC) for cellular network authentication",
+      "TLS 1.3 encrypted tunnel to OEM cloud servers",
+      "Integrated backup battery and secondary antenna for crash-resilient eCall",
+      "Hardware cryptographic key vault inside Secure Element"
+    ],
+    "telematics_specifics": {
+      "cellular_modes": [
+        "LTE Cat-4/Cat-16",
+        "5G Sub-6 GHz Sidelink/Uu"
+      ],
+      "sim_interface": "eSIM (M2M form factor, GSMA SGP.02/SGP.22 compliant)",
+      "remote_commands": [
+        "door_lock_unlock",
+        "engine_start_stop",
+        "cabin_preconditioning",
+        "vehicle_location_ping"
+      ],
+      "ecall_mechanism": "Automatic crash notification via Airbag CAN trigger sending MSD (Minimum Set of Data)"
+    }
+  },
+
+  "hardware": {
+    "cellular_modem_nad": {
+      "transceiver": "Multi-mode LTE/5G RF transceiver chip",
+      "baseband": "Dedicated Baseband Processor running cellular protocol stack",
+      "antenna_system": {
+        "primary": "Shark-fin roof-mounted high-gain antenna",
+        "secondary_eCall": "Under-dashboard emergency backup antenna",
+        "diversity": "2x2 MIMO support for LTE/5G"
+      }
+    },
+    "esim_secure_element": {
+      "uicc": "GSMA-certified secure microcontroller chip",
+      "cryptography": "Hardware acceleration for MILENAGE algorithm and eSIM profile decryption",
+      "storage": "Secure flash partition for carrier credentials and credentials vault"
+    },
+    "power_management_backup": {
+      "battery_type": "Lithium Iron Phosphate (LiFePO4) crash-resistant cell",
+      "capacity": "1100 mAh typical (supports 10 minutes of voice calling and data transmission)",
+      "management": "Dedicated charging and health-monitoring controller on-board"
+    },
+    "communication_interfaces": [
+      "Automotive Ethernet (connection to central gateway, SOME/IP)",
+      "CAN-FD (connection to crash sensors for automatic eCall triggering)",
+      "USB 2.0 (internal interface for debug/flashing and NAD modem communication)"
+    ],
+    "memory": {
+      "flash": "eMMC Flash for OTA firmware storage, telemetry buffering, and OS image",
+      "ram": "LPDDR4 RAM for OS execution and cellular buffers",
+      "secure_storage": "Secure Element for client private keys and OEM root certificates"
+    }
+  },
+
+  "software": {
+    "platform": "Embedded_Linux_or_QNX",
+    "os": "Real-time patched Linux Kernel or QNX Neutrino RTOS",
+    "ara_functional_clusters": [
+      {
+        "service": "ara::ucm",
+        "full_name": "Update and Configuration Management Client",
+        "role": "Receives and unpacks remote update archives, verifying signatures",
+        "features": [
+          "Package download manager",
+          "Signature authentication engine",
+          "Rollback orchestrator"
+        ],
+        "v2x_use": [
+          "Fetch OTA updates from OEM backend",
+          "Distribute signed binary blocks to target ECUs via Ethernet"
+        ]
+      },
+      {
+        "service": "ara::com",
+        "full_name": "Communication Management",
+        "role": "SOME/IP and CAN service routing for eCall and remote telemetry",
+        "features": [
+          "Service discovery",
+          "SOME/IP serialization",
+          "Signal-to-Service translation"
+        ],
+        "v2x_use": [
+          "Publish telematics data packets to external networks",
+          "Subscribe to crash notifications from Airbag Control Unit (ACU)"
+        ]
+      },
+      {
+        "service": "ara::diag",
+        "full_name": "Diagnostic Management",
+        "role": "Handles diagnostic logging and reporting of communication system health",
+        "features": [
+          "DoIP connection handler",
+          "Diagnostic Trouble Code (DTC) database"
+        ],
+        "v2x_use": [
+          "Report NAD connectivity loss or eSIM authentication failures to OBD"
+        ]
+      },
+      {
+        "service": "ara::crypto",
+        "full_name": "Cryptography",
+        "role": "Performs TLS calculations and handles secure key vault interfaces",
+        "features": [
+          "mTLS handshake execution",
+          "SHA-256 and AES-GCM acceleration"
+        ],
+        "v2x_use": [
+          "Maintain active mutual TLS tunnel with OEM cloud endpoint",
+          "Decrypt downloaded update packages using AES session keys"
+        ]
+      }
+    ],
+    "processing_pipeline": [
+      {
+        "stage": "Cellular_RF_Reception",
+        "function": "Captures LTE/5G RF signals from cellular tower",
+        "output": "demodulated_packet_stream"
+      },
+      {
+        "stage": "TLS_Tunnel_Decryption",
+        "function": "Decrypts transport layer using active TLS 1.3 session",
+        "output": "plaintext_application_payload"
+      },
+      {
+        "stage": "Payload_Routing",
+        "function": "Distinguishes eCall, OTA, or telemetry data, routing to respective application daemons",
+        "output": "routed_data_packets"
+      },
+      {
+        "stage": "Vehicle_Bus_Transmission",
+        "function": "Formats payloads into SOME/IP or CAN frames and transmits to Gateway",
+        "output": "ethernet_gateway_frames"
+      }
+    ],
+    "ota_update": {
+      "supported": true,
+      "mechanism": "Secure self-update with A/B dual-bank rollback support",
+      "verification": "SHA-256 hash validation followed by ECDSA public key signature verification",
+      "rollback": true
+    }
+  },
+
+  "assets": [
+    {
+      "id": "tcu_cellular_credentials",
+      "type": "cryptographic_keys",
+      "description": "IMSI, Ki, and carrier authentication keys stored securely on the eSIM",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Confidentiality and integrity prevent unauthorized cellular network cloning and carrier billing fraud",
+      "enisa_category": "Data Asset — Cellular Keys"
+    },
+    {
+      "id": "tcu_tls_private_key",
+      "type": "cryptographic_keys",
+      "description": "Client private key used for TLS client authentication (mutual TLS) with the OEM backend",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Confidentiality prevents impersonation of the vehicle to the OEM cloud backend",
+      "enisa_category": "Data Asset — Private Keys"
+    },
+    {
+      "id": "ota_update_packages",
+      "type": "firmware",
+      "description": "Downloaded firmware packages for various vehicle ECUs, stored in cache before deployment",
+      "confidentiality": "low",
+      "integrity": "critical",
+      "availability": "medium",
+      "cybersecurity_property": "Integrity prevents flashing of malicious, corrupted, or backdoored firmware onto ECUs",
+      "enisa_category": "Software Asset — OTA Firmware"
+    },
+    {
+      "id": "telemetry_logs",
+      "type": "user_data",
+      "description": "Log files containing vehicle location, speed, driving diagnostics, and user interaction histories",
+      "confidentiality": "high",
+      "integrity": "medium",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality protects user privacy (PII) and location tracking data from unauthorized disclosure",
+      "enisa_category": "Data Asset — User PII"
+    },
+    {
+      "id": "apn_configuration_data",
+      "type": "configuration_data",
+      "description": "Cellular network settings, gateway IP addresses, and routing policies",
+      "confidentiality": "medium",
+      "integrity": "high",
+      "availability": "high",
+      "cybersecurity_property": "Integrity ensures the TCU connects to the correct network gateway and prevents traffic redirection",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "tcu_firmware",
+      "type": "firmware",
+      "description": "Local firmware image containing the host OS, baseband drivers, and update manager logic",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Integrity prevents hijacking of the TCU's gateway routing and eCall emergency functions",
+      "enisa_category": "Software Asset — ECU firmware"
+    },
+    {
+      "id": "esim_profile_data",
+      "type": "configuration_data",
+      "description": "Carrier profile parameters and SMS provisioning channels config",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "medium",
+      "cybersecurity_property": "Integrity prevents carrier profile deletion which locks cellular communications",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "e_call_msd_structure",
+      "type": "processed_data",
+      "description": "Structure of the Minimum Set of Data (MSD) containing timestamp, GPS location, vehicle type, and fuel status",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity ensures emergency dispatch centers receive precise crash telemetry",
+      "enisa_category": "Data Asset — Safety telemetry"
+    },
+    {
+      "id": "dynamic_ipsec_vpn_keys",
+      "type": "cryptographic_keys",
+      "description": "Symmetric keys used to encrypt user traffic traversing external carrier backbones to OEM server",
+      "confidentiality": "high",
+      "integrity": "high",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality prevents remote traffic eavesdropping by cellular network operators",
+      "enisa_category": "Data Asset — Tunnel Keys"
+    },
+    {
+      "id": "tcu_diagnostics_buffer",
+      "type": "user_data",
+      "description": "Log registers tracking network disconnect events and packet drop counters",
+      "confidentiality": "low",
+      "integrity": "medium",
+      "availability": "low",
+      "cybersecurity_property": "Integrity prevents deletion of diagnostics indicating cellular denial of service exploits",
+      "enisa_category": "Data Asset — Diagnostics"
+    }
+  ],
+
+  "data_flows": [
+    {
+      "id": "DF1",
+      "source": "cellular_bts",
+      "destination": "baseband_processor_nad",
+      "interface": "Cellular_RF",
+      "protocol": "LTE_5G_NAS",
+      "data": "demodulated_packet_stream",
+      "threats": [
+        "eavesdropping",
+        "MITM",
+        "cellular_jamming"
+      ],
+      "r155_reference": "T4.3, T8.2"
+    },
+    {
+      "id": "DF2",
+      "source": "baseband_processor_nad",
+      "destination": "Host_Application_CPU",
+      "interface": "internal_USB",
+      "protocol": "PPP_or_IP_over_USB",
+      "data": "encrypted_tls_packets",
+      "threats": [
+        "tampering",
+        "privilege_escalation"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF3",
+      "source": "Host_Application_CPU",
+      "destination": "Central_Gateway",
+      "interface": "Ethernet",
+      "protocol": "TCP_IP_SOME_IP",
+      "data": "ethernet_gateway_frames",
+      "threats": [
+        "MITM",
+        "DoS"
+      ],
+      "r155_reference": "T5.1, T8.1"
+    },
+    {
+      "id": "DF4",
+      "source": "Airbag_Control_Unit",
+      "destination": "Host_Application_CPU",
+      "interface": "CAN",
+      "protocol": "CAN_signals",
+      "data": "crash_trigger_signal",
+      "threats": [
+        "signal_suppression",
+        "spoofing"
+      ],
+      "r155_reference": "T4.1, T8.1"
+    },
+    {
+      "id": "DF5",
+      "source": "OEM_Update_Server",
+      "destination": "Host_Application_CPU",
+      "interface": "Cellular_RF",
+      "protocol": "HTTPS_TLS_1.3",
+      "data": "ota_update_packages",
+      "threats": [
+        "OTA_hijack",
+        "mitm",
+        "replay"
+      ],
+      "r155_reference": "T12.1, T6.2"
+    },
+    {
+      "id": "DF6",
+      "source": "Host_Application_CPU",
+      "destination": "baseband_processor_nad",
+      "interface": "internal_USB",
+      "protocol": "AT_Commands",
+      "data": "modem_control_instructions",
+      "threats": [
+        "command_injection",
+        "tampering"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF7",
+      "source": "Host_Application_CPU",
+      "destination": "esim_secure_element",
+      "interface": "internal_SPI",
+      "protocol": "APDU_Commands",
+      "data": "carrier_handshake_requests",
+      "threats": [
+        "interception"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF8",
+      "source": "Navigation_ECU",
+      "destination": "Host_Application_CPU",
+      "interface": "Ethernet",
+      "protocol": "ara::com_SOME/IP",
+      "data": "ecall_gps_coordinates",
+      "threats": [
+        "spoofing",
+        "tampering"
+      ],
+      "r155_reference": "T4.1, T5.1"
+    },
+    {
+      "id": "DF9",
+      "source": "Host_Application_CPU",
+      "destination": "OEM_Cloud_Backend",
+      "interface": "Cellular_RF",
+      "protocol": "MQTT_over_TLS_1.3",
+      "data": "vehicle_telemetry_payload",
+      "threats": [
+        "eavesdropping",
+        "mitm"
+      ],
+      "r155_reference": "T4.3, T7.1"
+    },
+    {
+      "id": "DF10",
+      "source": "Power_Management_Controller",
+      "destination": "Host_Application_CPU",
+      "interface": "internal_I2C",
+      "protocol": "I2C_register_reads",
+      "data": "backup_battery_health_status",
+      "threats": [
+        "tampering",
+        "forged_status"
+      ],
+      "r155_reference": "T5.2"
+    }
+  ],
+
+  "attack_surfaces": [
+    {
+      "entry": "Cellular_RF_Interface",
+      "type": "wireless",
+      "access": "remote_cellular",
+      "description": "Over-the-air cellular modem link connecting the vehicle to public cellular base stations",
+      "attack_examples": [
+        "Attacker deploys a rogue base station (IMSI Catcher) to force connection downgrade and intercept metadata",
+        "Attacker floods the cellular band with RF noise, disabling remote lock/unlock and safety eCall capabilities",
+        "Attacker broadcasts malicious signaling messages targeting a buffer overflow in baseband stack"
+      ],
+      "r155_reference": "T4.3, T8.2"
+    },
+    {
+      "entry": "TCU_USB_Debug_Port",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "On-board or wiring-harness USB interface used for engineering diagnostic shell access",
+      "attack_examples": [
+        "Attacker connects to USB debug port to exploit unauthenticated local shell, gaining root privileges on the TCU",
+        "Attacker uses USB interface to write forged configuration settings into flash memory",
+        "Attacker extracts OEM client certificates and keys directly from memory"
+      ],
+      "r155_reference": "T9.1, T28.2"
+    },
+    {
+      "entry": "eSIM_UICC_Contacts",
+      "type": "physical_chip",
+      "access": "physical_direct",
+      "description": "On-board physical pins of the M2M eSIM chip connecting to the baseband modem",
+      "attack_examples": [
+        "Attacker monitors eSIM communication bus using logic analyzer to sniff Ki key exchanges",
+        "Attacker desolders eSIM chip to mount it in an external reader for credential extraction"
+      ],
+      "r155_reference": "T28.2"
+    },
+    {
+      "entry": "Automotive_Ethernet_Port",
+      "type": "network",
+      "access": "physical_network_tap_or_internal",
+      "description": "Internal vehicle network carrying OTA firmware and remote vehicle commands",
+      "attack_examples": [
+        "Attacker taps into TCU-gateway link to inject spoofed remote commands",
+        "Attacker floods Ethernet interface with SOME/IP Discovery packets to trigger memory exhaustion"
+      ],
+      "r155_reference": "T5.1, T8.1"
+    },
+    {
+      "entry": "Antenna_SMA_Coax_RF",
+      "type": "physical_hardware",
+      "access": "physical_direct",
+      "description": "Roof-mounted SMA RF coaxial connectors linking the cellular shark fin to the internal modem",
+      "attack_examples": [
+        "Attacker disconnects the primary RF cable to force the modem to run on low-gain secondary eCall antenna",
+        "Attacker injects custom radio noise directly into the coax feed using a RF generator"
+      ],
+      "r155_reference": "T16.3"
+    },
+    {
+      "entry": "diagnostic_DoIP_protocol",
+      "type": "network_protocol",
+      "access": "network",
+      "description": "Diagnostics over IP framework operating on Ethernet port 13400",
+      "attack_examples": [
+        "Attacker executes unauthenticated UDS commands to overwrite cellular routing tables",
+        "Attacker floods the DoIP channel to block active OTA updates"
+      ],
+      "r155_reference": "T9.1, T18.3"
+    }
+  ],
+
+  "threat_catalog": [
+    {
+      "id": "TCU_T1",
+      "stride_category": "Tampering",
+      "title": "Malicious OTA Update Package Injection",
+      "description": "Attacker compromises the OEM update server or executes a MITM attack, injecting a modified update package containing malicious code. If signature validation is bypassed, the package is distributed and flashed to target ECUs",
+      "target_asset": "ota_update_packages",
+      "attack_surface": "Cellular_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Severe",
+        "operational": "Severe",
+        "privacy": "High"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Malicious software updates",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T2",
+      "stride_category": "Elevation_of_Privilege",
+      "title": "Remote Code Execution via Cellular Stack Exploit",
+      "description": "Attacker sends malformed cellular protocol messages (e.g., SMS or NAS signaling) exploiting a buffer overflow vulnerability in the cellular modem baseband stack, gaining execution capabilities to write to RAM or interface with the host processor",
+      "target_asset": "tcu_tls_private_key",
+      "attack_surface": "Cellular_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "High",
+        "operational": "Critical",
+        "privacy": "Critical"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T4.3, T5.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Vulnerabilities in wireless stacks",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T3",
+      "stride_category": "Denial_of_Service",
+      "title": "Cellular RF Jamming Blocking Emergency eCall",
+      "description": "Vandals or attackers activate a multi-band cellular jammer close to the vehicle, preventing the TCU from establishing a cellular connection to emergency services during an accident",
+      "target_asset": "tcu_cellular_credentials",
+      "attack_surface": "Cellular_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T8.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Signal jamming",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T4",
+      "stride_category": "Information_Disclosure",
+      "title": "Eavesdropping on Telemetry Log Cache",
+      "description": "Attacker with physical access to the vehicle board reads local flash memory directly using diagnostic read commands, extraction scripts, or chip-off techniques, exposing cached driving telematics logs and trip GPS locations",
+      "target_asset": "telemetry_logs",
+      "attack_surface": "TCU_USB_Debug_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T18.3, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Physical extraction of logs",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T5",
+      "stride_category": "Tampering",
+      "title": "APN Redirect via Configuration Manipulation",
+      "description": "Attacker gains local debug access and overwrites the active APN settings, forcing cellular data flows to route through a malicious cellular proxy, enabling decryption of non-pinned TLS traffic",
+      "target_asset": "apn_configuration_data",
+      "attack_surface": "TCU_USB_Debug_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "Medium",
+        "operational": "Medium",
+        "privacy": "High"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T9.1, T5.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Modification of system configuration",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T6",
+      "stride_category": "Spoofing",
+      "title": "Airbag Crash trigger Simulation",
+      "description": "Attacker injects spoofed crash notification frames on the vehicle CAN network, tricking the TCU into initiating a false emergency call (eCall) and transmitting fake location coordinates",
+      "target_asset": "e_call_msd_structure",
+      "attack_surface": "Automotive_Ethernet_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "High",
+        "operational": "High",
+        "privacy": "Low"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.1, T5.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Injection of fake sensor events",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T7",
+      "stride_category": "Information_Disclosure",
+      "title": "eSIM Profile extraction via contact tapping",
+      "description": "Attacker taps the UICC contacts with high-frequency oscilloscope lines during power-on initialization, extracting IMSI and Ki credentials to clone the cellular SIM onto an unauthorized external modem",
+      "target_asset": "tcu_cellular_credentials",
+      "attack_surface": "eSIM_UICC_Contacts",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Severe",
+        "operational": "Critical",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T28.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Theft of subscription identifiers",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T8",
+      "stride_category": "Spoofing",
+      "title": "mTLS private key theft and Cloud spoofing",
+      "description": "Attacker extracts the TLS client certificate private key from flash and uses it to initiate a connection to the OEM cloud servers from a generic computer, allowing them to download active target vehicle configuration files",
+      "target_asset": "tcu_tls_private_key",
+      "attack_surface": "TCU_USB_Debug_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Severe",
+        "operational": "Severe",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.3, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Impersonation of cloud endpoints",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T9",
+      "stride_category": "Denial_of_Service",
+      "title": "Backup Battery health status corruption",
+      "description": "Attacker tampers with the power management sensor over I2C to continuously report a full charge state on the backup battery. This prevents the charger circuit from operating, leaving the battery drained and disabling eCall functions during a subsequent crash",
+      "target_asset": "tcu_diagnostics_buffer",
+      "attack_surface": "TCU_USB_Debug_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.2, T16.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Tampering with battery management",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T10",
+      "stride_category": "Tampering",
+      "title": "eCall GPS location falsification",
+      "description": "Attacker intercepts internal Ethernet SOME/IP frames from the Navigation module and replaces the active coordinates inside the eCall MSD payload with a location 100km away, misdirecting emergency search and rescue teams",
+      "target_asset": "e_call_msd_structure",
+      "attack_surface": "Automotive_Ethernet_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Low",
+        "operational": "Critical",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.1, T4.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Interception and modification of localization coordinates",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T11",
+      "stride_category": "Denial_of_Service",
+      "title": "RF coax cable disconnect",
+      "description": "Attacker unscrews the main cellular coax connection inside the dashboard, causing the modem to lose signal entirely and fail to upload remote vehicle diagnostic alarms",
+      "target_asset": "apn_configuration_data",
+      "attack_surface": "Antenna_SMA_Coax_RF",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T16.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Physical damage to antenna feed",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T12",
+      "stride_category": "Tampering",
+      "title": "Firmware corruption to trigger system lockup",
+      "description": "Attacker uses DoIP commands to flash a corrupted partition bootloader, causing the TCU to enter a permanent boot loop during startup, disabling all cloud capabilities of the vehicle",
+      "target_asset": "tcu_firmware",
+      "attack_surface": "diagnostic_DoIP_protocol",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "High",
+        "operational": "Severe",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T9.1, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Software modification causing bricking",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T13",
+      "stride_category": "Denial_of_Service",
+      "title": "eSIM Profile De-provisioning via OTA SMS",
+      "description": "Attacker broadcasts forged cellular provisioning SMS signals targeting GSMA subscription management services, triggering unauthenticated eSIM profile deletion that shuts down all backend connectivity",
+      "target_asset": "esim_profile_data",
+      "attack_surface": "Cellular_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "High",
+        "operational": "Severe",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T4.3, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Subscription identity manipulation",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "TCU_T14",
+      "stride_category": "Information_Disclosure",
+      "title": "VPN Tunnel Key harvesting from volatile RAM",
+      "description": "Attacker uses cold boot attack techniques or PCB debug probes to read dynamic IPsec VPN keys from volatile RAM buffers, enabling offline decryption of intercepted cloud communications",
+      "target_asset": "dynamic_ipsec_vpn_keys",
+      "attack_surface": "TCU_USB_Debug_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Minor",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T28.2, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Volatile memory dump",
+      "iso21434_clause": "clause-11"
+    }
+  ],
+
+  "diagnostic_trouble_codes": [
+    {
+      "dtc_code": "U014087",
+      "name": "Lost Communication with Body Gateway - Missing Message",
+      "description": "The TCU has not received status frames from the Central Body Gateway within 1000ms.",
+      "failure_trigger": "Timeout counter on gateway CAN ID 0x220 overflows.",
+      "safety_status": "Remote command execution (unlock, climate control) suspended.",
+      "recovery_action": "Check gateway routing table and Ethernet link stability."
+    },
+    {
+      "dtc_code": "B120113",
+      "name": "Primary Cellular Antenna Open Circuit",
+      "description": "The RF front-end impedance detector registers an open circuit on the primary antenna coax line.",
+      "failure_trigger": "VSWR value on LTE primary receiver exceeds 5.0.",
+      "safety_status": "System switches to backup sub-dashboard antenna; LTE bandwidth throttled.",
+      "recovery_action": "Check roof shark fin coaxial connector."
+    },
+    {
+      "dtc_code": "B125211",
+      "name": "eCall Backup Battery Low Voltage",
+      "description": "The integrated backup battery voltage drops below the safety operating threshold.",
+      "failure_trigger": "Battery monitor reports cell voltage less than 3.0V during charge evaluation.",
+      "safety_status": "Diagnostic logged; warning displayed to driver; eCall might fail in crash.",
+      "recovery_action": "Run battery calibration test; replace backup battery module."
+    },
+    {
+      "dtc_code": "U125000",
+      "name": "eSIM Profile Authentication Failure",
+      "description": "The eSIM secure element cannot complete the mutual authentication handshake with carrier networks.",
+      "failure_trigger": "eSIM returns MILENAGE authentication check reject code.",
+      "safety_status": "Cellular network registration denied; emergency eCall falls back to any available network.",
+      "recovery_action": "Request OTA carrier profile update or eSIM check diagnostic."
+    },
+    {
+      "dtc_code": "C120B00",
+      "name": "mTLS Certificate Verification Failure",
+      "description": "The TCU cannot authenticate the OEM cloud endpoint during mutual TLS setup.",
+      "failure_trigger": "OpenSSL returns verification error on OEM server certificate signature.",
+      "safety_status": "Cloud synchronization and telemetry uploads suspended.",
+      "recovery_action": "Update OEM backend root certificates stored in HSM."
+    },
+    {
+      "dtc_code": "U20021A",
+      "name": "IDSM Anomaly Warning - High Rate Ethernet Flow",
+      "description": "The IDSM detects packet rates on the Automotive Ethernet port that exceed the safety traffic envelope.",
+      "failure_trigger": "SOME/IP packet traffic exceeds 50 Mbps for more than 5 consecutive seconds.",
+      "safety_status": "Port throttled; event uploaded to secure security log.",
+      "recovery_action": "Identify rogue ECU on network; run diagnostic port scan."
+    }
+  ]
+}

@@ -1,0 +1,802 @@
+{
+  "metadata": {
+    "ecu_id": "NAV_ECU",
+    "version": "1.0",
+    "category": "Infotainment & Connectivity",
+    "standards_referenced": [
+      "AUTOSAR_AP_R25-11",
+      "ISO21434:2021",
+      "ISO26262:2018",
+      "UNECE_R155",
+      "NMEA_0183_Spec",
+      "W3C_Vehicle_Signal_Specification",
+      "RTCM_10403.3_DGPS"
+    ],
+    "purpose": "RAG knowledge base for TARA pipeline — Navigation ECU domain knowledge",
+    "last_updated": "2026",
+    "notes": "Expanded with GPS/Galileo multi-constellation baseband specs, 6-axis IMU dead reckoning sensor fusion matrices, HD vector map databases, and localization threat catalogs."
+  },
+
+  "ecu_overview": {
+    "full_name": "Navigation ECU",
+    "type": "localization_navigation",
+    "platform": "Embedded_Linux_or_RTOS",
+    "automation_level": {
+      "sae_j3016": "L0_to_L3",
+      "description": "Navigation ECU supplies high-definition map geometry and look-ahead horizon data to ADAS systems for predictive speed adaptation, lane guidance, and automated highway piloting."
+    },
+    "asil": "A",
+    "functional_safety_standard": "ISO26262",
+    "cybersecurity_standard": "ISO21434",
+    "primary_function": "Calculates the vehicle's precise geographic location, matches coordinates to road networks, computes optimal driving routes, and renders map visuals for display. It fuses multi-constellation GNSS data with IMU dead reckoning and wheel tick signals to maintain continuous localization in tunnels and urban environments.",
+    "core_pipeline": "GNSS RF Sky Signals → GNSS Baseband Receiver → NMEA Parsing → Sensor Fusion Engine (IMU + Wheel Speed) → Map Matching Module → Navigation Engine → IHU Display Link",
+    "operating_environment": "Dependent on external RF satellite signals, high non-volatile storage access, real-time localization calculations.",
+    "key_characteristics": [
+      "Multi-constellation GNSS support (GPS, GLONASS, Galileo, BeiDou)",
+      "Integrated 6-axis Inertial Measurement Unit (IMU) for dead reckoning",
+      "Large local flash partition storing High-Definition (HD) vector map databases",
+      "Fuses vehicle dynamics data (wheel speed, steering angle) from CAN",
+      "Exposes location and route metadata to IHU and ADAS ECUs over Ethernet"
+    ],
+    "navigation_specifics": {
+      "constellations": [
+        "GPS (L1/L5)",
+        "Galileo (E1/E5)",
+        "GLONASS (L1)",
+        "BeiDou (B1)"
+      ],
+      "dead_reckoning": "Fused 6-axis IMU raw values + wheel speed encoder counts via Extended Kalman Filter",
+      "map_format": "Navigation Data Standard (NDS) SQLite databases",
+      "adas_interfaces": "ADAS Horizon Provider stream supplying upcoming slope, curvature, and speed limits"
+    }
+  },
+
+  "hardware": {
+    "gnss_baseband_processor": {
+      "modem": "Multi-channel high-sensitivity GNSS receiver SoC",
+      "features": [
+        "Multi-frequency RF front-end",
+        "Real-Time Kinematic (RTK) differential correction support"
+      ],
+      "antenna": {
+        "type": "Active patch antenna integrated into roof shark-fin assembly",
+        "lna_gain": "28 dB typical"
+      }
+    },
+    "inertial_measurement_unit": {
+      "accelerometer": "3-axis MEMS accelerometer with selectable range (+/- 2g to +/- 16g)",
+      "gyroscope": "3-axis MEMS gyroscope with low-noise density",
+      "compensation": "On-chip temperature sensor and drift compensation logic"
+    },
+    "map_flash_partition": {
+      "interface": "High-speed UFS 3.0 controller",
+      "capacity": "128 GB dedicated partitioned NAND flash for map databases",
+      "read_throughput": "Up to 800 MB/s to ensure zero-lag 3D rendering"
+    },
+    "communication_interfaces": [
+      "Automotive Ethernet (streams map layers and GPS coordinate updates to ADAS and IHU, SOME/IP)",
+      "CAN (subscribes to wheel speed ticks and transmission gear from drivetrain bus)",
+      "UART/SPI (internal high-speed bus connecting GNSS receiver and IMU to host processor)"
+    ],
+    "memory": {
+      "flash": "High-capacity eMMC or UFS Flash for storing massive 3D and HD vector map databases",
+      "ram": "DDR3/DDR4 RAM for active route geometry and cache buffers",
+      "secure_storage": "HSM keystore for verifying map updates and firmware signatures"
+    }
+  },
+
+  "software": {
+    "platform": "Embedded_RTOS_or_Linux",
+    "os": "QNX Neutrino or Yocto-built Linux Kernel",
+    "ara_functional_clusters": [
+      {
+        "service": "Sensor_Fusion_Module",
+        "full_name": "Inertial-GNSS Sensor Fusion Engine",
+        "role": "Combines GNSS, IMU, and vehicle speed data into a single localization vector",
+        "features": [
+          "Extended Kalman Filtering (EKF)",
+          "Multipath GNSS signal rejection",
+          "IMU bias auto-calibration"
+        ],
+        "v2x_use": [
+          "Compute position estimate when GNSS signal is lost in tunnels",
+          "Filter out multipath GNSS errors using Kalman filtering"
+        ]
+      },
+      {
+        "service": "Map_Matching_Service",
+        "full_name": "Vector Map Matching Daemon",
+        "role": "Snaps the raw latitude/longitude coordinate onto the nearest database road segment",
+        "features": [
+          "Candidate road link generation",
+          "Hidden Markov Model (HMM) snapping optimization",
+          "ADAS Horizon Look-ahead generation"
+        ],
+        "v2x_use": [
+          "Resolve heading ambiguities using road direction data",
+          "Supply current road attributes (speed limits, curves) to ADAS"
+        ]
+      },
+      {
+        "service": "Map_Update_Client",
+        "full_name": "Map Database OTA Update Client",
+        "role": "Fetches, decodes, and applies differential map updates",
+        "features": [
+          "SQLite database update merging",
+          "Digital signature validation on blocks",
+          "Hot patching of map layers"
+        ],
+        "v2x_use": [
+          "Verify digital signatures of differential map database updates",
+          "Apply hot patches to map layers without disrupting active navigation"
+        ]
+      }
+    ],
+    "processing_pipeline": [
+      {
+        "stage": "Satellite_Signal_Acquisition",
+        "function": "Captures L1/L5 satellite signals and calculates pseudoranges",
+        "output": "raw_gps_pseudoranges"
+      },
+      {
+        "stage": "NMEA_Sentence_Parsing",
+        "function": "Translates baseband calculations into standard NMEA 0183 coordinate strings",
+        "output": "raw_geographic_coordinates"
+      },
+      {
+        "stage": "Dead_Reckoning_Fusion",
+        "function": "Fuses coordinates with IMU acceleration/gyro rates and wheel speeds using Kalman Filter",
+        "output": "fused_localization_vector"
+      },
+      {
+        "stage": "Map_Matching_Snapping",
+        "function": "Resolves vector coordinates against vector road database features",
+        "output": "matched_road_location"
+      },
+      {
+        "stage": "Route_Visual_Rendering",
+        "function": "Composes map screen graphics showing current position, road lines, and directions",
+        "output": "map_image_framebuffer"
+      }
+    ],
+    "ota_update": {
+      "supported": true,
+      "mechanism": "Differential map data updates and firmware updates via telematics TCU connection",
+      "verification": "ECDSA signature validation using root certificate stored in HSM",
+      "rollback": true
+    }
+  },
+
+  "assets": [
+    {
+      "id": "map_database_files",
+      "type": "configuration_data",
+      "description": "Local map files containing road vectors, intersection nodes, coordinates, speed limits, and traffic signs",
+      "confidentiality": "low",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity is critical — modified road vectors or speed limits can mislead ADAS and navigation routing",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "vehicle_location_log",
+      "type": "user_data",
+      "description": "Historical log files containing vehicle coordinates, travel history, and frequently visited points",
+      "confidentiality": "high",
+      "integrity": "medium",
+      "availability": "low",
+      "cybersecurity_property": "Confidentiality protects user privacy (PII) from physical or remote data harvesting",
+      "enisa_category": "Data Asset — User PII"
+    },
+    {
+      "id": "route_history_data",
+      "type": "user_data",
+      "description": "Active destination routes, favorite addresses, and search query history cached in user partition",
+      "confidentiality": "high",
+      "integrity": "medium",
+      "availability": "low",
+      "cybersecurity_property": "Confidentiality protects user privacy from location leaks",
+      "enisa_category": "Data Asset — User PII"
+    },
+    {
+      "id": "sensor_fusion_params",
+      "type": "configuration_data",
+      "description": "Calibration factors and noise matrices for Kalman filter sensor fusion (GNSS + IMU + Wheel Speed)",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents vehicle drifting and mislocalization, which could trigger incorrect steering/braking inputs in map-guided ADAS",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "nmea_stream_data",
+      "type": "processed_data",
+      "description": "Real-time geographical NMEA coordinates generated by the GNSS receiver",
+      "confidentiality": "medium",
+      "integrity": "high",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents coordinate spoofing downstream",
+      "enisa_category": "Data Asset — Transient data"
+    },
+    {
+      "id": "navigation_firmware",
+      "type": "firmware",
+      "description": "ECU boot image, operating system, and sensor fusion libraries",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Integrity prevents backdooring the positioning calculation routines",
+      "enisa_category": "Software Asset — ECU firmware"
+    },
+    {
+      "id": "gnss_ephemeris_data",
+      "type": "configuration_data",
+      "description": "Satellite orbit and clock correction coefficients used to speed up TTFF (Time to First Fix)",
+      "confidentiality": "low",
+      "integrity": "high",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents satellite calculations offset errors",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "map_decryption_keys",
+      "type": "cryptographic_keys",
+      "description": "Symmetric AES keys used to decrypt map database blocks loaded from raw flash",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Confidentiality prevents proprietary map data extraction by third parties",
+      "enisa_category": "Data Asset — Keys"
+    },
+    {
+      "id": "adas_horizon_lookahead_data",
+      "type": "processed_data",
+      "description": "Lookahead parameters supplied to ADAS controller detailing upcoming curve angles and slopes",
+      "confidentiality": "low",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Integrity is critical to prevent incorrect predictive braking adjustments",
+      "enisa_category": "Data Asset — ADAS data"
+    },
+    {
+      "id": "nav_bootloader_config",
+      "type": "configuration_data",
+      "description": "Primary boot address allocations and hardware registers maps config",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Integrity prevents startup locks and boot loop failures",
+      "enisa_category": "Data Asset — Configuration"
+    }
+  ],
+
+  "data_flows": [
+    {
+      "id": "DF1",
+      "source": "gnss_satellites",
+      "destination": "GNSS_Receiver_RF",
+      "interface": "GNSS_Radio_Sky",
+      "protocol": "RF_L1_L2_L5_GPS_Galileo",
+      "data": "raw_gps_pseudoranges",
+      "threats": [
+        "signal_spoofing",
+        "signal_jamming"
+      ],
+      "r155_reference": "T4.3, T8.2"
+    },
+    {
+      "id": "DF2",
+      "source": "GNSS_Receiver_RF",
+      "destination": "Main_APU_CPU",
+      "interface": "internal_UART",
+      "protocol": "NMEA_0183_ASCII",
+      "data": "raw_geographic_coordinates",
+      "threats": [
+        "tampering",
+        "eavesdropping"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF3",
+      "source": "Inertial_Measurement_Unit",
+      "destination": "Main_APU_CPU",
+      "interface": "internal_SPI",
+      "protocol": "SPI_register_reads",
+      "data": "raw_acceleration_angular_rates",
+      "threats": [
+        "tampering",
+        "hardware_fault"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF4",
+      "source": "Main_APU_CPU",
+      "destination": "IHU_ECU",
+      "interface": "Ethernet",
+      "protocol": "IP_SOME_IP",
+      "data": "map_image_framebuffer",
+      "threats": [
+        "tampering",
+        "DoS"
+      ],
+      "r155_reference": "T5.1, T8.1"
+    },
+    {
+      "id": "DF5",
+      "source": "TCU",
+      "destination": "Map_Update_Client",
+      "interface": "Ethernet",
+      "protocol": "HTTPS_TLS",
+      "data": "map_differential_updates",
+      "threats": [
+        "mitm",
+        "malicious_update_injection"
+      ],
+      "r155_reference": "T12.1, T6.2"
+    },
+    {
+      "id": "DF6",
+      "source": "Main_APU_CPU",
+      "destination": "ADAS_ECU",
+      "interface": "Ethernet",
+      "protocol": "SOME_IP",
+      "data": "adas_horizon_lookahead_data",
+      "threats": [
+        "tampering",
+        "dos"
+      ],
+      "r155_reference": "T5.1, T8.1"
+    },
+    {
+      "id": "DF7",
+      "source": "Main_APU_CPU",
+      "destination": "map_flash_partition",
+      "interface": "UFS_Bus",
+      "protocol": "SCSI_over_UFS",
+      "data": "map_database_files",
+      "threats": [
+        "eavesdropping",
+        "tampering"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF8",
+      "source": "drivetrain_gateway",
+      "destination": "Main_APU_CPU",
+      "interface": "CAN",
+      "protocol": "CAN_signals",
+      "data": "wheel_speed_ticks",
+      "threats": [
+        "spoofing",
+        "tampering"
+      ],
+      "r155_reference": "T4.1, T5.1"
+    },
+    {
+      "id": "DF9",
+      "source": "Main_APU_CPU",
+      "destination": "HSM_keystore",
+      "interface": "internal_bus",
+      "protocol": "IPC",
+      "data": "map_decryption_keys",
+      "threats": [
+        "leakage"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF10",
+      "source": "GNSS_Receiver_RF",
+      "destination": "Main_APU_CPU",
+      "interface": "internal_UART",
+      "protocol": "PPS_pulse_line",
+      "data": "pps_hardware_clock_pulses",
+      "threats": [
+        "tampering",
+        "pulse_suppression"
+      ],
+      "r155_reference": "T5.2"
+    }
+  ],
+
+  "attack_surfaces": [
+    {
+      "entry": "GNSS_Antenna_RF_Port",
+      "type": "wireless",
+      "access": "wireless_proximity",
+      "description": "Satellite signal receiving port connected to roof-mounted GNSS antenna",
+      "attack_examples": [
+        "Attacker uses a Software Defined Radio (SDR) to transmit forged GPS signals (GPS Spoofing) shifting the vehicle coordinate by 5km",
+        "Attacker broadcasts raw RF noise in L1 band to drop satellite tracking entirely, forcing reliance on dead reckoning",
+        "Attacker injects custom time signals to force clock offset errors"
+      ],
+      "r155_reference": "T4.3, T8.2"
+    },
+    {
+      "entry": "Map_Update_Server_Interface",
+      "type": "network",
+      "access": "remote_cellular",
+      "description": "Remote network channel for fetching map updates through telematics module connectivity",
+      "attack_examples": [
+        "Attacker compromises the map update server to publish map package containing modified coordinates and street direction limits",
+        "Attacker performs a replay attack with an old map update containing deprecated road layouts"
+      ],
+      "r155_reference": "T12.1"
+    },
+    {
+      "entry": "UART_GNSS_Interface",
+      "type": "physical_bus",
+      "access": "physical_direct",
+      "description": "The copper traces on the PCB linking the GNSS receiver chip to the host CPU",
+      "attack_examples": [
+        "Attacker pins logic probes onto the RX line to inject fake NMEA coordinates",
+        "Attacker shorts the PPS pulse line to ground to trigger time synchronization drift errors"
+      ],
+      "r155_reference": "T28.2, T5.2"
+    },
+    {
+      "entry": "Automotive_Ethernet_Port",
+      "type": "network",
+      "access": "physical_network_tap_or_internal",
+      "description": "Internal vehicle network routing HD Map Horizon values to the ADAS controllers",
+      "attack_examples": [
+        "Attacker taps into Ethernet to spoof upcoming road speed limits",
+        "Attacker floods the ADAS stream to trigger frame dropping on the steering controller"
+      ],
+      "r155_reference": "T5.1, T8.1"
+    },
+    {
+      "entry": "IMU_SPI_Bus",
+      "type": "physical_bus",
+      "access": "physical_direct",
+      "description": "Internal SPI traces connecting the MEMS accelerometer and gyroscope to host SoC registers",
+      "attack_examples": [
+        "Attacker taps SPI clock lines to introduce noise, causing IMU status reads to return null values",
+        "Attacker injects custom register write commands to modify IMU calibration scale coefficients"
+      ],
+      "r155_reference": "T28.2, T5.2"
+    },
+    {
+      "entry": "Diagnostic_DoIP_Endpoint",
+      "type": "diagnostic",
+      "access": "network",
+      "description": "UDS over IP endpoint exposed over port 13400 for localization calibration",
+      "attack_examples": [
+        "Attacker triggers diagnostic session to clear the cached sensor fusion parameters",
+        "Attacker executes flash configuration commands to disable secure boot check pins"
+      ],
+      "r155_reference": "T9.1, T18.3"
+    }
+  ],
+
+  "threat_catalog": [
+    {
+      "id": "NAV_T1",
+      "stride_category": "Spoofing",
+      "title": "GPS Spoofing causing Vehicle Mislocalization",
+      "description": "Attacker broadcasts fake GPS signals using an SDR, overtaking the legitimate satellite signal. The Navigation ECU calculates incorrect coordinates, leading to misleading routing information or incorrect speed limit adaptation in ADAS",
+      "target_asset": "sensor_fusion_params",
+      "attack_surface": "GNSS_Antenna_RF_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Medium"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — GPS spoofing attack",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T2",
+      "stride_category": "Tampering",
+      "title": "Map Database Tampering to Redirect Vehicles",
+      "description": "Attacker bypasses signature checks during map updates or writes directly to local flash, altering road geometry parameters. This causes navigation routing to direct vehicles down closed roads or report incorrect speed limits to ADAS",
+      "target_asset": "map_database_files",
+      "attack_surface": "Map_Update_Server_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Medium",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T12.1, T5.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Unauthorized map manipulation",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T3",
+      "stride_category": "Information_Disclosure",
+      "title": "Historical Route Log Extraction",
+      "description": "Attacker reads vehicle location logs from flash storage via unauthenticated local diagnostic commands, harvesting a detailed history of the driver's geographic movements",
+      "target_asset": "vehicle_location_log",
+      "attack_surface": "Map_Update_Server_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T18.3, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Eavesdropping on navigation history",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T4",
+      "stride_category": "Denial_of_Service",
+      "title": "L1 Band GPS Jamming",
+      "description": "Attacker deploys a low-power pocket jammer blocking GPS L1 reception, causing navigation systems to lose real-time positioning updates during urban driving",
+      "target_asset": "map_database_files",
+      "attack_surface": "GNSS_Antenna_RF_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "High",
+      "r155_reference": "T8.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Jamming of positioning signals",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T5",
+      "stride_category": "Tampering",
+      "title": "Sensor Fusion Parameter Tuning Exploit",
+      "description": "Attacker modifies local configuration coefficients for IMU offset calculations in NVM, causing the dead reckoning filter to report drifting coordinates and misaligning sensor fusion",
+      "target_asset": "sensor_fusion_params",
+      "attack_surface": "Map_Update_Server_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.3, T9.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Modification of application parameters",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T6",
+      "stride_category": "Spoofing",
+      "title": "Fake wheel Speed injection",
+      "description": "Attacker injects fake wheel tick frames on the CAN bus, causing the dead reckoning sensor fusion application to calculate a false distance traveled estimation during tunnel driving",
+      "target_asset": "sensor_fusion_params",
+      "attack_surface": "Automotive_Ethernet_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.1, T5.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Injection of fake drivetrain telemetry",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T7",
+      "stride_category": "Tampering",
+      "title": "PPS Timing Pulse disruption",
+      "description": "Attacker uses a signal clamp on the internal PPS trace to ground the synchronization pulse from the GNSS chip, leading to a drift between navigation logs and ADAS cameras frames times",
+      "target_asset": "nmea_stream_data",
+      "attack_surface": "UART_GNSS_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Low",
+        "operational": "Moderate",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Desynchronisation of internal clocks",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T8",
+      "stride_category": "Information_Disclosure",
+      "title": "Map Decryption Key theft from RAM",
+      "description": "Attacker uses a physical debugger on the DDR4 RAM to dump memory areas, harvesting the active AES keys used to decrypt map database partitions",
+      "target_asset": "map_decryption_keys",
+      "attack_surface": "UART_GNSS_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Severe",
+        "operational": "Minor",
+        "privacy": "Low"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T28.2, T7.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Extraction of memory content",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T9",
+      "stride_category": "Tampering",
+      "title": "Corrupted Ephemeris injection",
+      "description": "Attacker injects forged ephemeris variables into the GNSS receiver over UART diagnostic channel, causing the modem to calculate coordinates offset by 500 meters",
+      "target_asset": "gnss_ephemeris_data",
+      "attack_surface": "UART_GNSS_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T9.1, T5.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Modification of sensor configuration files",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T10",
+      "stride_category": "Denial_of_Service",
+      "title": "Map database storage exhaustion",
+      "description": "Attacker initiates a series of incomplete differential map updates via the Update client, allocating temporary download space until the map flash storage partition is full, freezing active navigation rendering",
+      "target_asset": "map_database_files",
+      "attack_surface": "Map_Update_Server_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T8.1, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Storage exhaustion via updates",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T11",
+      "stride_category": "Tampering",
+      "title": "Boot Configuration parameter tampering",
+      "description": "Attacker uses UDS diagnostic codes to modify the partition table registers, causing the Nav ECU to boot from a deprecated recovery image lacking security filters",
+      "target_asset": "nav_bootloader_config",
+      "attack_surface": "Diagnostic_DoIP_Endpoint",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Medium",
+        "operational": "Severe",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T9.1, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Manipulation of boot registers",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T12",
+      "stride_category": "Tampering",
+      "title": "Horizon Lookahead slope tampering",
+      "description": "Attacker intercepts lookahead frames and alters the upcoming hill gradient values from +5% to -10%, triggering incorrect ADAS engine torque configurations that lead to sudden acceleration",
+      "target_asset": "adas_horizon_lookahead_data",
+      "attack_surface": "Automotive_Ethernet_Port",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.1, T4.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Interception and modification of ADAS lookahead",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T13",
+      "stride_category": "Spoofing",
+      "title": "RTK Differential Correction Stream Spoofing",
+      "description": "Attacker intercepts the cellular RTCM reference correction stream and injects modified drift parameters, introducing a systematic 10-meter error into the real-time kinematic localization output",
+      "target_asset": "sensor_fusion_params",
+      "attack_surface": "Map_Update_Server_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T4.3, T5.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Manipulation of differential correction signals",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "NAV_T14",
+      "stride_category": "Information_Disclosure",
+      "title": "Unauthenticated location tracking via sysfs",
+      "description": "Attacker exploits local directory permissions to query active GPS NMEA sentences directly from the GNSS driver sysfs endpoint, exposing real-time vehicle movement patterns",
+      "target_asset": "nmea_stream_data",
+      "attack_surface": "Diagnostic_DoIP_Endpoint",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T9.1, T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Eavesdropping on driver position",
+      "iso21434_clause": "clause-11"
+    }
+  ],
+
+  "diagnostic_trouble_codes": [
+    {
+      "dtc_code": "U012100",
+      "name": "Lost Communication with ABS/ESC Controller - Missing message",
+      "description": "The Navigation ECU has not received wheel speed data or yaw rate CAN frames from the ABS/ESC module within 100ms.",
+      "failure_trigger": "CAN timeout on ID 0x0F0.",
+      "safety_status": "Dead reckoning localization accuracy degraded; fallback to pure GNSS mode.",
+      "recovery_action": "Verify chassis CAN bus wiring and ABS gateway status."
+    },
+    {
+      "dtc_code": "B130413",
+      "name": "GNSS Antenna Module Open Circuit",
+      "description": "The active GNSS antenna circuit detects an current drop indicating disconnect.",
+      "failure_trigger": "Antenna current sensor registers below 2mA.",
+      "safety_status": "GNSS signal search suspended; relies entirely on IMU dead reckoning.",
+      "recovery_action": "Check shark fin active antenna coax harness."
+    },
+    {
+      "dtc_code": "C13A549",
+      "name": "IMU Internal Sensor Defect - Built-in Self Test Failure",
+      "description": "The 6-axis MEMS inertial measurement unit fails startup calibration checks.",
+      "failure_trigger": "IMU register 0x0E self-test bits return error state.",
+      "safety_status": "Dead reckoning disabled; warning message sent to ADAS and IHU.",
+      "recovery_action": "Perform IMU temperature recalibration; replace Nav ECU if persistent."
+    },
+    {
+      "dtc_code": "U130200",
+      "name": "NDS Map Database Read Error - Sector Corrupt",
+      "description": "The navigation application cannot access map database files stored on the local UFS partition.",
+      "failure_trigger": "SQLite query returns SQLITE_CORRUPT or IO_ERROR code during path calculation.",
+      "safety_status": "Map graphics freeze; route planning disabled; default lookahead parameters sent to ADAS.",
+      "recovery_action": "Trigger full partition format and map database OTA sync."
+    },
+    {
+      "dtc_code": "C130D00",
+      "name": "Map Update Decryption Failure",
+      "description": "The database update daemon cannot verify the integrity or decrypt incoming map differential patches.",
+      "failure_trigger": "HSM decrypt returns cryptographic verification failed for active map keys.",
+      "safety_status": "Update package discarded; active database rolled back to previous state.",
+      "recovery_action": "Re-download map differential package; check keys freshness."
+    },
+    {
+      "dtc_code": "U20041A",
+      "name": "IDSM Anomaly Warning - GPS Position Jump Detection",
+      "description": "The IDSM detects an impossible geographic coordinate jump, suggesting GPS spoofing.",
+      "failure_trigger": "Sensor fusion EKF registers position delta above 500 meters in a single step.",
+      "safety_status": "GNSS source flagged untrusted; navigation relies on IMU dead reckoning; alert logged.",
+      "recovery_action": "Analyze RF sidelink logs; clear error when valid GNSS lock is re-established."
+    },
+    {
+      "dtc_code": "U20051A",
+      "name": "SOME/IP Message Freshness Counter Validation Failure",
+      "description": "The Nav Horizon provider detects that incoming SOME/IP messages from the VCU have outdated timestamps, indicating potential replay attacks.",
+      "failure_trigger": "Sequence counter mismatch or timestamp delay exceeds 200ms.",
+      "safety_status": "Horizon provider halts data output to ADAS; fallback to manual control warning.",
+      "recovery_action": "Verify system time synchronization on central gateway; clear fault."
+    }
+  ]
+}

@@ -1,0 +1,856 @@
+{
+  "metadata": {
+    "ecu_id": "V2X_COMM_ECU",
+    "version": "1.0",
+    "category": "Infotainment & Connectivity",
+    "standards_referenced": [
+      "AUTOSAR_AP_R25-11",
+      "ISO21434:2021",
+      "ISO26262:2018",
+      "UNECE_R155",
+      "SAE_J3016_202104",
+      "SAE_J2735_202007",
+      "SAE_J2945_1",
+      "IEEE_1609.2_2016",
+      "IEEE_1609.3",
+      "IEEE_1609.4",
+      "IEEE_802.11p_DSRC",
+      "3GPP_TS_36.300_Rel14",
+      "3GPP_TS_38.300_Rel16",
+      "ETSI_EN_302_571",
+      "IEEE_802.1AS_TSN"
+    ],
+    "purpose": "RAG knowledge base for TARA pipeline — V2X Communication ECU domain knowledge",
+    "last_updated": "2026",
+    "notes": "Expanded with high-density C-V2X PC5 direct communication details, 802.11p DSRC specifics, SCMS enrollment certificates, local HSM signing acceleration, and 5.9 GHz ITS band threat landscape."
+  },
+
+  "ecu_overview": {
+    "full_name": "Vehicle-to-Everything (V2X) Communication ECU",
+    "type": "communication_gateway",
+    "platform": "AUTOSAR_Adaptive_Platform",
+    "automation_level": {
+      "sae_j3016": "L0_to_L4",
+      "description": "V2X serves as an auxiliary perception system, supplying look-ahead warning coordinates and vehicle cooperative parameters to ADAS and autonomous vehicle controllers."
+    },
+    "asil": "B",
+    "functional_safety_standard": "ISO26262",
+    "cybersecurity_standard": "ISO21434",
+    "primary_function": "Establishes low-latency wireless communication links between the host vehicle and external entities (V2V, V2I, V2P, V2N). It receives and validates safety messages, performs high-speed cryptographic checks, and broadcasts vehicle status (position, speed, heading) using dedicated short-range wireless channels in the 5.9 GHz ITS band.",
+    "core_pipeline": "ITS Radio Antenna → DSRC/C-V2X Transceiver → HSM Crypto Verification → J2735 Message Parser → Ethernet SOME/IP → ADAS Perception Stack",
+    "operating_environment": "Real-time, safety-relevant, high network load, exposed to untrusted external radio transmitters.",
+    "key_characteristics": [
+      "Dual-mode support for C-V2X (PC5 sidelink) and DSRC (802.11p)",
+      "High-speed hardware signature verification (>1000 messages/sec)",
+      "Uses SCMS (Security Credential Management System) pseudonym certificates",
+      "Service-oriented architecture via AUTOSAR AP",
+      "Time-synchronized to vehicle grandmaster clock via IEEE 802.1AS"
+    ],
+    "v2x_specifics": {
+      "radio_frequencies": "5855 MHz - 5925 MHz (ITS 5.9 GHz band)",
+      "standards": ["DSRC (IEEE 802.11p)", "C-V2X (3GPP PC5 Sidelink)"],
+      "message_types": [
+        "BSM (Basic Safety Message)",
+        "SPaT (Signal Phase and Timing)",
+        "MAP (Intersection Geometry)",
+        "DENM (Decentralized Environmental Notification Message)",
+        "CAM (Cooperative Awareness Message)"
+      ],
+      "security_protocol": "IEEE 1609.2 secure envelope format using ECDSA signature validation"
+    }
+  },
+
+  "hardware": {
+    "dsrc_hardware": {
+      "transceiver": "Dedicated 802.11p RF transceiver operating in 5.9 GHz band",
+      "mac_phy": "Integrated MAC and PHY layer processor supporting 10 MHz channel bandwidth",
+      "antenna": {
+        "type": "Shark-fin integrated patch antenna array",
+        "gain": "5 dBi typical",
+        "frequency": "5.9 GHz"
+      }
+    },
+    "cv2x_hardware": {
+      "modem": "3GPP Release 14/15 C-V2X baseband modem supporting PC5 Sidelink direct communication",
+      "frequency_bands": "LTE Band 47 (ITS 5.9 GHz)",
+      "antenna": {
+        "type": "Dual smart antennas for RX diversity",
+        "gain": "6 dBi typical"
+      }
+    },
+    "hsm_hardware": {
+      "unit": "Hardware Security Module (HSM) Cryptographic Processor",
+      "role": "Accelerated signature generation/verification and secure storage",
+      "acceleration": "ECDSA NIST P-256 and Brainpool P-256r1 signature verification engine",
+      "throughput": ">1200 verifications per second"
+    },
+    "time_synchronization": {
+      "standard": "IEEE_802.1AS_TSN",
+      "mechanism": "PTP_Precision_Time_Protocol",
+      "accuracy": "Sub-microsecond synchronization",
+      "purpose": "Synchronize V2X event timestamps with host vehicle clock to ensure message freshness and prevent replay attacks",
+      "timing_parameters": {
+        "phase_offset": "Less than 1 microsecond",
+        "jitter": "Less than 50 nanoseconds"
+      }
+    },
+    "communication_interfaces": [
+      "Automotive Ethernet (primary link to Gateway and ADAS ECUs, SOME/IP)",
+      "CAN-FD (fallback vehicle state data source)",
+      "SPI (internal high-speed bus connecting RF modem to host processor)"
+    ],
+    "memory": {
+      "flash": "eMMC Flash for storing bootloader, OS, AUTOSAR AP clusters, and SCMS certificate storage",
+      "ram": "LPDDR4 RAM for high-rate message buffers and stack execution",
+      "secure_storage": "HSM-protected secure storage for private signing keys and master certificates"
+    }
+  },
+
+  "software": {
+    "platform": "AUTOSAR_Adaptive_Platform",
+    "os": "POSIX-compliant Real-Time Operating System (e.g., QNX or RT-Linux)",
+    "ara_functional_clusters": [
+      {
+        "service": "ara::com",
+        "full_name": "Communication Management",
+        "role": "SOME/IP service-oriented data transfer to ADAS and Gateway ECUs",
+        "features": [
+          "SOME/IP service communication",
+          "Raw Data Stream for high-bandwidth sensor data",
+          "E2E protection for object list messages",
+          "Service Discovery"
+        ],
+        "v2x_use": [
+          "Publish parsed V2X message lists to ADAS sensor fusion",
+          "Subscribe to vehicle speed, steering angle, and GPS from BCM/VCU"
+        ]
+      },
+      {
+        "service": "ara::crypto",
+        "full_name": "Cryptography",
+        "role": "Manages cryptographic keys and interacts with HSM for message verification",
+        "features": [
+          "ECDSA signature generation and verification",
+          "Certificate chain validation",
+          "Secure key storage abstraction"
+        ],
+        "v2x_use": [
+          "Validate incoming message signatures using IEEE 1609.2 certificate stacks",
+          "Sign outgoing BSMs using active pseudonym certificate keys"
+        ]
+      },
+      {
+        "service": "ara::tsync",
+        "full_name": "Time Synchronization",
+        "role": "Synchronizes time with ADAS ECU to ensure message freshness",
+        "features": [
+          "IEEE 802.1AS clock synchronization",
+          "PTP state machine monitoring"
+        ],
+        "v2x_use": [
+          "Validate timestamps on incoming J2735 messages against synchronized local time"
+        ]
+      },
+      {
+        "service": "ara::per",
+        "full_name": "Persistency",
+        "role": "Stores pseudonym certificates and configuration data",
+        "features": [
+          "Key-value storage for parameters",
+          "File storage for large datasets",
+          "Integrity check and encryption"
+        ],
+        "v2x_use": [
+          "Store active pool of pseudonym certificates safely in non-volatile storage"
+        ]
+      },
+      {
+        "service": "ara::diag",
+        "full_name": "Diagnostic Management",
+        "role": "Health monitoring and fault reporting",
+        "features": [
+          "UDS and DoIP support",
+          "DTC logging"
+        ],
+        "v2x_use": [
+          "Report RF transceiver failures or certificate expiration faults to OBD"
+        ]
+      },
+      {
+        "service": "ara::idsm",
+        "full_name": "Intrusion Detection System Manager",
+        "role": "Security anomaly monitoring on RF and vehicle networks",
+        "features": [
+          "Ethernet frame inspection",
+          "System call anomaly logging"
+        ],
+        "v2x_use": [
+          "Detect message replay attempts or packet injection on the Ethernet network"
+        ]
+      }
+    ],
+    "processing_pipeline": [
+      {
+        "stage": "RF_Signal_Reception",
+        "function": "Antenna captures RF signals in 5.9 GHz band",
+        "output": "raw_radio_frames"
+      },
+      {
+        "stage": "MAC_PHY_Processing",
+        "function": "Demodulates and decodes radio frames per C-V2X/DSRC standards",
+        "output": "decoded_1609.2_payload"
+      },
+      {
+        "stage": "Security_Verification",
+        "function": "HSM verifies ECDSA signature and checks certificate validity/revocation",
+        "output": "verified_security_payload"
+      },
+      {
+        "stage": "J2735_Parsing",
+        "function": "Parses verified payload into structured J2735 messages (BSM, SPaT, etc.)",
+        "output": "parsed_v2x_data"
+      },
+      {
+        "stage": "HMI_ADAS_Output",
+        "function": "Packages data and streams it over Ethernet SOME/IP",
+        "output": "ethernet_packets_v2x"
+      }
+    ],
+    "ota_update": {
+      "supported": true,
+      "mechanism": "ara::ucm over TLS via TCU connection",
+      "verification": "PKI digital signature check on the update package before flashing",
+      "rollback": true
+    }
+  },
+
+  "assets": [
+    {
+      "id": "v2x_private_keys",
+      "type": "cryptographic_keys",
+      "description": "ECDSA private keys associated with active pseudonym certificates, used to sign outgoing messages",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Confidentiality is critical — compromise enables message spoofing and vehicle identity theft",
+      "enisa_category": "Data Asset — Private Keys"
+    },
+    {
+      "id": "v2x_pseudonym_certificates",
+      "type": "communication_data",
+      "description": "SCMS certificates used to authenticate the vehicle without revealing user identity, rotated regularly for privacy",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "medium",
+      "cybersecurity_property": "Integrity prevents forgery of vehicle credentials; confidentiality protects tracking of vehicle movements",
+      "enisa_category": "Data Asset — Certificates"
+    },
+    {
+      "id": "scms_enrollment_credentials",
+      "type": "cryptographic_keys",
+      "description": "Master enrollment certificates and private keys used to request new pseudonym certificates from SCMS",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "medium",
+      "cybersecurity_property": "Confidentiality prevents rogue device bootstrapping and credential creation",
+      "enisa_category": "Data Asset — Credentials"
+    },
+    {
+      "id": "j2735_rx_messages",
+      "type": "communication_data",
+      "description": "Incoming Basic Safety Messages (BSM), SPaT, MAP, and DENM messages received from other entities",
+      "confidentiality": "low",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity and availability are safety-critical — spoofed data leads to wrong path planning or warning flags in ADAS",
+      "enisa_category": "Data Asset — Message Payload"
+    },
+    {
+      "id": "j2735_tx_messages",
+      "type": "communication_data",
+      "description": "Outgoing BSMs prepared by host CPU containing vehicle's current speed, heading, and GPS location",
+      "confidentiality": "low",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity ensures other vehicles receive correct kinematic information of the host vehicle",
+      "enisa_category": "Data Asset — Message Payload"
+    },
+    {
+      "id": "gnss_position_data",
+      "type": "sensor_data",
+      "description": "Raw GPS/Galileo coordinates received from navigation module, used to populate BSM packets",
+      "confidentiality": "low",
+      "integrity": "high",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents vehicle kinematic misrepresentation",
+      "enisa_category": "Data Asset — Sensor data"
+    },
+    {
+      "id": "v2x_firmware",
+      "type": "firmware",
+      "description": "SVS/AUTOSAR firmware running on V2X ECU, including protocol stacks and HSM driver",
+      "confidentiality": "high",
+      "integrity": "critical",
+      "availability": "critical",
+      "cybersecurity_property": "Tampered firmware allows disabling of validation routines, signature bypass, or unauthorized command injection",
+      "enisa_category": "Software Asset — ECU firmware"
+    },
+    {
+      "id": "crl_cache_list",
+      "type": "configuration_data",
+      "description": "Certificate Revocation List (CRL) downloaded from SCMS to identify blocked or blacklisted vehicle transceivers",
+      "confidentiality": "low",
+      "integrity": "high",
+      "availability": "medium",
+      "cybersecurity_property": "Integrity ensures revoked devices are blocked from participating in collaborative ADAS functions",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "security_profile_parameters",
+      "type": "configuration_data",
+      "description": "ECDSA algorithm selections, key length configurations, and signature verification timeouts",
+      "confidentiality": "medium",
+      "integrity": "critical",
+      "availability": "high",
+      "cybersecurity_property": "Integrity prevents attackers from downgrading signature validation constraints to bypass checks",
+      "enisa_category": "Data Asset — Configuration"
+    },
+    {
+      "id": "v2x_diagnostics_history",
+      "type": "user_data",
+      "description": "Stored error logs, message transmission counters, and packet loss logs",
+      "confidentiality": "medium",
+      "integrity": "medium",
+      "availability": "low",
+      "cybersecurity_property": "Confidentiality prevents attackers from harvesting network metadata to plan localized jamming",
+      "enisa_category": "Data Asset — Diagnostics"
+    }
+  ],
+
+  "data_flows": [
+    {
+      "id": "DF1",
+      "source": "v2x_rf_antenna",
+      "destination": "modem_baseband",
+      "interface": "RF",
+      "protocol": "C-V2X_PC5_or_802.11p",
+      "data": "raw_radio_frames",
+      "threats": [
+        "signal_jamming",
+        "replay",
+        "spoofing"
+      ],
+      "r155_reference": "T4.1, T8.2",
+      "etsi_reference": "ETSI_EN_302_571 — ITS radio band interference"
+    },
+    {
+      "id": "DF2",
+      "source": "modem_baseband",
+      "destination": "HSM_Secure_Element",
+      "interface": "internal_SDIO",
+      "protocol": "SPI_or_PCIe",
+      "data": "decoded_1609.2_payload",
+      "threats": [
+        "tampering",
+        "information_disclosure"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF3",
+      "source": "HSM_Secure_Element",
+      "destination": "APU_CPU",
+      "interface": "internal_bus",
+      "protocol": "secure_IPC",
+      "data": "verified_security_payload",
+      "threats": [
+        "privilege_escalation"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF4",
+      "source": "APU_CPU",
+      "destination": "ADAS_ECU",
+      "interface": "Ethernet",
+      "protocol": "ara::com_SOME/IP",
+      "data": "parsed_v2x_data",
+      "threats": [
+        "tampering",
+        "MITM",
+        "DoS"
+      ],
+      "r155_reference": "T5.1, T8.1"
+    },
+    {
+      "id": "DF5",
+      "source": "Navigation_ECU",
+      "destination": "APU_CPU",
+      "interface": "Ethernet",
+      "protocol": "ara::com_SOME/IP",
+      "data": "gnss_position_data",
+      "threats": [
+        "spoofing",
+        "tampering"
+      ],
+      "r155_reference": "T4.1, T5.1"
+    },
+    {
+      "id": "DF6",
+      "source": "SCMS_Server",
+      "destination": "APU_CPU",
+      "interface": "Cellular_RF_via_TCU",
+      "protocol": "HTTP_over_TLS",
+      "data": "v2x_pseudonym_certificates",
+      "threats": [
+        "MITM",
+        "replay",
+        "OTA_compromise"
+      ],
+      "r155_reference": "T12.1, T6.2"
+    },
+    {
+      "id": "DF7",
+      "source": "APU_CPU",
+      "destination": "HSM_Secure_Element",
+      "interface": "internal_bus",
+      "protocol": "secure_IPC",
+      "data": "crl_cache_list",
+      "threats": [
+        "tampering"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF8",
+      "source": "BCM_Gateway",
+      "destination": "APU_CPU",
+      "interface": "CAN-FD",
+      "protocol": "CAN_signals",
+      "data": "vehicle_speed_and_steering",
+      "threats": [
+        "spoofing",
+        "tampering"
+      ],
+      "r155_reference": "T4.1, T5.1"
+    },
+    {
+      "id": "DF9",
+      "source": "APU_CPU",
+      "destination": "modem_baseband",
+      "interface": "internal_SDIO",
+      "protocol": "SPI_or_PCIe",
+      "data": "j2735_tx_messages",
+      "threats": [
+        "tampering",
+        "information_disclosure"
+      ],
+      "r155_reference": "T5.2"
+    },
+    {
+      "id": "DF10",
+      "source": "grandmaster_clock",
+      "destination": "APU_CPU",
+      "interface": "Ethernet",
+      "protocol": "ara::tsync IEEE_802.1AS PTP",
+      "data": "ptp_sync_messages",
+      "threats": [
+        "time_sync_attack",
+        "PTP_spoofing"
+      ],
+      "r155_reference": "T4.1"
+    }
+  ],
+
+  "attack_surfaces": [
+    {
+      "entry": "V2X_RF_Interface",
+      "type": "wireless",
+      "access": "wireless_proximity",
+      "description": "The 5.9 GHz radio interface used to transmit and receive C-V2X/DSRC physical signals",
+      "attack_examples": [
+        "Attacker broadcasts fake J2735 messages from a high-power road-side radio",
+        "Attacker broadcasts noise in 5.9 GHz band to block V2X safety communications",
+        "Attacker broadcasts identical signatures to trace rotating pseudonym patterns"
+      ],
+      "r155_reference": "T4.1, T8.2",
+      "etsi_reference": "ETSI_EN_302_571 — ITS radio band interference"
+    },
+    {
+      "entry": "Automotive_Ethernet",
+      "type": "network",
+      "access": "physical_network_tap_or_internal",
+      "description": "Internal vehicle network carrying parsed V2X message lists to ADAS/Gateway",
+      "attack_examples": [
+        "Attacker taps into Ethernet line to inject fake safety events into ADAS",
+        "Attacker floods Ethernet network with high-rate garbage traffic to trigger buffer overflow",
+        "Attacker drops PTP packets to desynchronize the V2X clock"
+      ],
+      "r155_reference": "T5.1, T8.1"
+    },
+    {
+      "entry": "Debug_Ports_JTAG",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "On-board JTAG ports used for hardware debugging during manufacturing",
+      "attack_examples": [
+        "Attacker connects to JTAG port on V2X PCB to extract HSM keys or dump firmware",
+        "Attacker overwrites device configuration registers to disable HSM features"
+      ],
+      "r155_reference": "T28.2"
+    },
+    {
+      "entry": "TCU_Inter_ECU_Link",
+      "type": "network",
+      "access": "internal_network",
+      "description": "The dedicated Ethernet or PCIe link connecting the TCU to the V2X module for routing internet traffic",
+      "attack_examples": [
+        "Attacker intercepts certificate download traffic and injects deprecated pseudonym pools",
+        "Attacker executes a MITM attack on the certificate enrollment payload to spoof validation endpoints"
+      ],
+      "r155_reference": "T5.1, T6.2"
+    },
+    {
+      "entry": "Antenna_Coaxial_Feedline",
+      "type": "physical",
+      "access": "physical_direct",
+      "description": "Physical RF coax cable connecting the roof-top shark fin antenna to the V2X PCB on the dashboard",
+      "attack_examples": [
+        "Attacker damages or detaches the coax feedline to systematically disable wireless reception",
+        "Attacker splices a signal attenuator into the coax link to degrade RSSI thresholds"
+      ],
+      "r155_reference": "T16.3"
+    },
+    {
+      "entry": "Diagnostic_Interface_DoIP",
+      "type": "diagnostic",
+      "access": "network_or_physical",
+      "description": "Unified Diagnostic Services (UDS) interface exposed over Diagnostics over IP (DoIP)",
+      "attack_examples": [
+        "Attacker initiates diagnostic routine to rewrite the active country code parameter",
+        "Attacker bypasses UDS security access to put the RF chip into continuous transmission test mode"
+      ],
+      "r155_reference": "T9.1, T18.3"
+    }
+  ],
+
+  "threat_catalog": [
+    {
+      "id": "V2X_T1",
+      "stride_category": "Spoofing",
+      "title": "J2735 BSM Spoofing Attack",
+      "description": "Attacker broadcasts fake Basic Safety Messages (BSM) reporting a phantom vehicle ahead, triggering unexpected emergency braking in the host vehicle",
+      "target_asset": "j2735_rx_messages",
+      "attack_surface": "V2X_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "High",
+        "operational": "Critical",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Wireless message spoofing",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T2",
+      "stride_category": "Spoofing",
+      "title": "Sybil Attack on Cooperative Awareness",
+      "description": "Attacker uses a single radio transmitter to broadcast BSMs representing dozens of virtual vehicles, creating a fake traffic jam that forces the navigation system to reroute",
+      "target_asset": "j2735_rx_messages",
+      "attack_surface": "V2X_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Medium",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.1, T4.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Sybil attack",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T3",
+      "stride_category": "Tampering",
+      "title": "Private Signing Key Extraction via HSM JTAG",
+      "description": "Attacker accesses V2X board physically and uses JTAG debugger to bypass HSM read protection, extracting the private signing keys and compromising identity credentials",
+      "target_asset": "v2x_private_keys",
+      "attack_surface": "Debug_Ports_JTAG",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Severe",
+        "operational": "Critical",
+        "privacy": "Severe"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T28.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Physical extraction of keys",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T4",
+      "stride_category": "Denial_of_Service",
+      "title": "5.9 GHz Band Radio Jamming",
+      "description": "Attacker uses a portable radio jammer to flood the 5855-5925 MHz ITS band, blocking all incoming safety warning messages from roadside beacons and nearby vehicles",
+      "target_asset": "j2735_rx_messages",
+      "attack_surface": "V2X_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "High",
+      "r155_reference": "T8.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Signal jamming",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T5",
+      "stride_category": "Information_Disclosure",
+      "title": "Vehicle Tracking via Pseudonym Leakage",
+      "description": "Attacker eavesdrops on V2X transmissions and links rotated pseudonym certificates due to implementation flaws in cert rotation logic, tracking the vehicle's geographic journey",
+      "target_asset": "v2x_pseudonym_certificates",
+      "attack_surface": "V2X_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Low",
+        "operational": "Negligible",
+        "privacy": "Severe"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T7.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Eavesdropping on vehicle location",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T6",
+      "stride_category": "Tampering",
+      "title": "GNSS Position Manipulation in BSM Assembly",
+      "description": "Attacker intercepts internal Ethernet communication or GPS SPI lines to inject spoofed location parameters into the outgoing J2735 message assembler, causing the host vehicle to broadcast wrong positioning data to other cars",
+      "target_asset": "j2735_tx_messages",
+      "attack_surface": "Automotive_Ethernet",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Medium",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.1, T4.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Spoofing of communication data",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T7",
+      "stride_category": "Repudiation",
+      "title": "Malicious Message Broadcasting without Audit trail",
+      "description": "Attacker triggers BSM broadcasts with random certificate hashes after disabling the local diagnostic log buffers, making it impossible to attribute the source of cooperative hazard warnings during collision audits",
+      "target_asset": "v2x_diagnostics_history",
+      "attack_surface": "Diagnostic_Interface_DoIP",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Negligible",
+        "financial": "Medium",
+        "operational": "Low",
+        "privacy": "Low"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T18.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Abuse of diagnostic interface",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T8",
+      "stride_category": "Information_Disclosure",
+      "title": "SCMS Master Enrollment Key Theft",
+      "description": "Attacker exploits a local directory traversal bug in the file management service to copy the master SCMS enrollment credentials from non-secure storage to a public partition, compromising the device's trust bootstrap configuration",
+      "target_asset": "scms_enrollment_credentials",
+      "attack_surface": "TCU_Inter_ECU_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Severe",
+        "operational": "Severe",
+        "privacy": "High"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T5.3, T6.2",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Theft of device cryptographic keys",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T9",
+      "stride_category": "Tampering",
+      "title": "CRL Injection Bypass to re-allow blacklisted cars",
+      "description": "Attacker blocks the download of new Certificate Revocation Lists (CRL) or overwrites the cached CRL list with an older empty registry file. This forces the HSM validation routine to accept signature inputs from blacklisted target vehicles",
+      "target_asset": "crl_cache_list",
+      "attack_surface": "TCU_Inter_ECU_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Medium",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T6.2, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Manipulation of security credentials",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T10",
+      "stride_category": "Denial_of_Service",
+      "title": "IEEE 802.1AS Time Sync De-synchronization Attack",
+      "description": "Attacker injects custom high-rate PTP timing signals on the internal Ethernet, shifting the V2X local clock by 2 seconds relative to ADAS. This leads the J2735 freshness algorithm to reject all incoming BSMs as replayed",
+      "target_asset": "j2735_rx_messages",
+      "attack_surface": "Automotive_Ethernet",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "High",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T4.1, T8.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Desynchronisation of internal time sources",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T11",
+      "stride_category": "Tampering",
+      "title": "Security Algorithm Downgrade in HSM Configuration",
+      "description": "Attacker modifies parameters inside the non-volatile storage cluster mapping ECDSA Brainpool signature validation lengths, downgrading verification checks to weaker profiles or disabling cryptographic verification checks entirely",
+      "target_asset": "security_profile_parameters",
+      "attack_surface": "Debug_Ports_JTAG",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Severe",
+        "financial": "High",
+        "operational": "Critical",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T28.2, T5.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Modification of cryptographic profile",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T12",
+      "stride_category": "Denial_of_Service",
+      "title": "Physical Antenna RF Attenuation",
+      "description": "Attacker mounts a magnetic metallic shroud or applies RF absorption paint on the roof-mounted shark fin antenna assembly, dropping V2V/V2I RSSI levels below link acquisition threshold",
+      "target_asset": "j2735_rx_messages",
+      "attack_surface": "Antenna_Coaxial_Feedline",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Moderate",
+        "financial": "Low",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T16.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Physical obstruction of sensors/antennas",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T13",
+      "stride_category": "Spoofing",
+      "title": "SPaT Signal Phase Spoofing at Intersection",
+      "description": "Attacker spoof-broadcasts green light Signal Phase and Timing (SPaT) status messages for the host vehicle while the physical signal is red, causing ADAS lane-routing controllers to accelerate into cross-traffic",
+      "target_asset": "j2735_rx_messages",
+      "attack_surface": "V2X_RF_Interface",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Critical",
+        "financial": "High",
+        "operational": "Critical",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Low",
+      "r155_reference": "T4.1, T4.3",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Spurious signaling events",
+      "iso21434_clause": "clause-11"
+    },
+    {
+      "id": "V2X_T14",
+      "stride_category": "Denial_of_Service",
+      "title": "UCM Package Buffer Exhaustion",
+      "description": "Attacker initiates multiple massive concurrent mock OTA update requests to the UCM agent, filling the local flash partition cache and blocking safety logging processes",
+      "target_asset": "v2x_firmware",
+      "attack_surface": "TCU_Inter_ECU_Link",
+      "ai_attack_type": null,
+      "impact": {
+        "safety": "Low",
+        "financial": "Medium",
+        "operational": "High",
+        "privacy": "Negligible"
+      },
+      "likelihood": "Medium",
+      "r155_reference": "T8.1, T12.1",
+      "enisa_reference": "ENISA_Smart_Cars_2019 — Resource exhaustion via update client",
+      "iso21434_clause": "clause-11"
+    }
+  ],
+
+  "diagnostic_trouble_codes": [
+    {
+      "dtc_code": "U010087",
+      "name": "Lost Communication with VCU - Missing Message",
+      "description": "The V2X ECU has not received the periodic status message from the Vehicle Control Unit (VCU) within the defined timeout of 500ms.",
+      "failure_trigger": "No CAN message received on CAN ID 0x100 for 5 cycles.",
+      "safety_status": "Limp home mode activated; outgoing BSM broadcasts suspended.",
+      "recovery_action": "Check CAN bus physical connection and VCU transceiver status."
+    },
+    {
+      "dtc_code": "B10A313",
+      "name": "V2X Antenna open circuit",
+      "description": "The antenna monitoring circuit detects an impedance value above 500 ohms on the RF output feedline.",
+      "failure_trigger": "Current draw from active LNA drops below 5mA.",
+      "safety_status": "V2X system deactivated; warning message displayed on instrument cluster.",
+      "recovery_action": "Inspect RF coax cabling and active antenna module."
+    },
+    {
+      "dtc_code": "C104500",
+      "name": "HSM Cryptographic Verification Failure",
+      "description": "The Hardware Security Module fails self-test checks or cannot perform signature verification on incoming packets.",
+      "failure_trigger": "HSM internal verification returns constant error code during boot initialization.",
+      "safety_status": "Incoming V2V message processing disabled.",
+      "recovery_action": "Perform cold boot reset of HSM; trigger secure flash update if persistent."
+    },
+    {
+      "dtc_code": "U124A00",
+      "name": "SCMS Pseudonym Certificate Expiration Warning",
+      "description": "The active pool of SCMS pseudonym certificates has expired or has dropped below the minimum reserve threshold.",
+      "failure_trigger": "Fewer than 10 valid certificates remain in ara::per storage.",
+      "safety_status": "V2X operates with degraded privacy mode; warning logged.",
+      "recovery_action": "Initiate background update query to SCMS servers via TCU network bridge."
+    },
+    {
+      "dtc_code": "U011500",
+      "name": "Time Synchronization Loss - ADAS clock",
+      "description": "IEEE 802.1AS Grandmaster clock time offset exceeds the tolerance boundary of 1 microsecond.",
+      "failure_trigger": "PTP jitter exceeds 2000ns for more than 10 consecutive synchronization frames.",
+      "safety_status": "Freshness checks disabled; incoming message validation suspended.",
+      "recovery_action": "Verify Grandmaster clock node status on the Automotive Ethernet backbone."
+    },
+    {
+      "dtc_code": "U20011B",
+      "name": "IDS Anomaly Detection Warning - Replay Event",
+      "description": "The Intrusion Detection System Manager (IDSM) flags multiple duplicated message frames on the RF sidelink interface.",
+      "failure_trigger": "Detection of identical message sequences from the same sender cert within 100ms.",
+      "safety_status": "Sender MAC address blacklisted; event logged to HSM diagnostics.",
+      "recovery_action": "Clear blacklist on key cycle; verify if incident is due to local transceiver reflection."
+    }
+  ]
+}
